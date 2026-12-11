@@ -13,6 +13,8 @@ export interface Conversation {
   readonly armed: () => boolean
   /** The loop is running: listening, thinking or speaking. */
   readonly running: () => boolean
+  /** The user is talking: a reply that becomes ready waits for them to stop. */
+  readonly talking: () => boolean
   readonly phase: () => ConversationPhase
   /** Starts the loop for the routed chat. */
   start(): void
@@ -32,8 +34,8 @@ const BARGE_MS = 600
 const BARGE_QUIET_MS = 1500
 /** Silence after which the reply gets its volume back. */
 const BARGE_RESTORE_MS = 700
-/** A reply that ends while the user is still talking keeps the turn. */
-const VOICE_HOLD_MS = 600
+/** Voiced time that makes a sound the user's own: less than this is a cough or an echo. */
+const TURN_VOICE_MS = 600
 
 /**
  * Runs a hands-free conversation in the routed chat: listens, closes the turn after a
@@ -60,6 +62,8 @@ export function createConversation(
   let wasPlaying = false
   /** Voiced time accumulated during this playback, across the pauses between words. */
   let voiceMs = 0
+  /** Voiced time accumulated in the turn being recorded, across pauses and playback. */
+  let turnVoiceMs = 0
   /** The reply is quietened while the user talks over it. */
   let ducked = false
   /** Earliest retry after a failed start, so a denied microphone is not retried in a loop. */
@@ -73,6 +77,8 @@ export function createConversation(
   const ready = () => status.inputReady() && status.outputReady()
 
   const armed = () => modeOn() && ready() && !running()
+
+  const talking = () => heard && turnVoiceMs >= TURN_VOICE_MS
 
   const silence = () => {
     const value = ctx.stores.settings.value.conversation.silenceMs
@@ -93,6 +99,7 @@ export function createConversation(
 
   const finishTurn = () => {
     heard = false
+    turnVoiceMs = 0
 
     // Typed text belongs to the user: drop this turn and keep the loop alive, because a
     // stray word or a cough must never end the conversation.
@@ -117,6 +124,7 @@ export function createConversation(
     owner = undefined
     heard = false
     voiceMs = 0
+    turnVoiceMs = 0
     nextListenAt = 0
     setRunning(true)
     setPhase("listening")
@@ -130,6 +138,7 @@ export function createConversation(
     owner = undefined
     heard = false
     voiceMs = 0
+    turnVoiceMs = 0
     dictation.cancel()
     speech.cancel()
     void ctx.main(Voice).stop().catch(() => {})
@@ -143,6 +152,7 @@ export function createConversation(
       if (owner && dictation.recording()) dictation.cancel()
       owner = undefined
       heard = false
+      turnVoiceMs = 0
       if (running()) setRunning(false)
       setPhase("idle")
       return
@@ -153,6 +163,8 @@ export function createConversation(
         dictation.cancel()
         owner = undefined
       }
+      heard = false
+      turnVoiceMs = 0
       setPhase("idle")
       return
     }
@@ -194,9 +206,14 @@ export function createConversation(
     const playing = speech.speaking()
 
     if (wasPlaying && !playing) {
-      // The reply ended on its own: drop its echo, unless the user is in the middle of a
-      // turn that started over it.
-      if (!heard || now - lastVoice > VOICE_HOLD_MS) dictation.reset()
+      // The reply ended on its own: only its echo is dropped. A turn that already holds
+      // the user's voice is theirs, so a reply ending never wipes it; a turn that only
+      // picked up noise or the reply itself goes back to the pre-roll.
+      if (!heard || turnVoiceMs < TURN_VOICE_MS) {
+        dictation.reset()
+        heard = false
+        turnVoiceMs = 0
+      }
       if (ducked) {
         ducked = false
         speech.restore()
@@ -213,8 +230,10 @@ export function createConversation(
     if (voiced) {
       if (!heard) {
         heard = true
+        turnVoiceMs = 0
         dictation.begin()
       }
+      turnVoiceMs += TICK_MS
       lastVoice = now
     }
 
@@ -258,6 +277,7 @@ export function createConversation(
     suspended = true
     owner = undefined
     heard = false
+    turnVoiceMs = 0
     dictation.cancel()
     setPhase("suspended")
   }
@@ -276,5 +296,5 @@ export function createConversation(
     window.removeEventListener("focus", onFocus)
   })
 
-  return { armed, running, phase, start, stop }
+  return { armed, running, talking, phase, start, stop }
 }

@@ -115,6 +115,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 - It drives the microphone, the assistant turn and the playback as a single loop. While it is on, the input and output switches stay locked together.
 - Speaking while the reply is being read cuts the playback and sends your turn when you stop.
+- A reply that becomes ready while you are already talking waits in memory and is read once you stop, so it never covers your voice.
 - With a reply playing, the end of the pill shows the stop that only silences the voice.
 - `✕`, `Escape`, or pressing the pill again stops the loop and leaves the mode ready to start over.
 - The loop stops if you switch to another chat. The microphone stays open while waiting and while reading, so headphones are recommended on speakers.
@@ -173,7 +174,7 @@ Each rebuild reloads the GUI in every window. If you add or change **Ipc methods
 - `src/gui.tsx`: GUI entry that composes the definition, the window setup and the main process.
 - `src/gui/audio/`: pure WAV, metering and device helpers.
 - `src/gui/main/`: secrets, credentials, process runner, transcription, speech, models, voices and temp files.
-- `src/gui/window/`: dictation, conversation loop, delivery, playback, replies, commands, pill and header.
+- `src/gui/window/`: dictation, conversation loop, delivery, playback, replies, reply queue, commands, pill and header.
 - `src/gui/settings/`: settings page, rows, provider and model/voice pickers.
 - `src/gui/i18n/`: English and Spanish catalogs.
 
@@ -187,6 +188,7 @@ Each rebuild reloads the GUI in every window. If you add or change **Ipc methods
 
 - Audio is captured in the window and sent to the main process as base64 WAV. The main process synthesizes the voice and the window plays it with `<audio>` and `setSinkId`, which is the only way to choose the output device; Chromium decodes WAV and MP3 without external programs.
 - Replies are queued per window: a long answer does not overwrite itself, and starting a dictation cuts the queue and the current playback.
+- A reply that becomes ready while the microphone is recording is kept in memory, never on disk, and read once the recording stops: it never covers the user or lands in the transcription.
 - Reading is triggered by `session.text.ended` for each text block and ignores child (subagent) sessions.
 - Text is cleaned of Markdown and URLs before speaking, but inline code is kept because it is usually the point of the sentence; code blocks are skipped. Sentences are chunked at about 600 characters.
 - Tables are read as cell sentences; rules, checkboxes, images, footnotes, emoji, formulas and stray brackets are dropped. Links are read by their text; a written address is spoken without its scheme or query, with the separators named.

@@ -12,6 +12,7 @@ import { registerEscape } from "./window/escape"
 import { registerHeaderControl } from "./window/header-control"
 import { registerPill } from "./window/pill"
 import { subscribeReplies } from "./window/replies"
+import { createReplyQueue } from "./window/reply-queue"
 import { registerSettingsPage } from "./window/settings-page"
 import { getSpeech } from "./window/speech"
 import { registerStopPill } from "./window/stop-pill"
@@ -33,7 +34,12 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     void ctx.main(Voice).stop().catch(() => {})
   }
 
-  subscribeReplies(ctx, speech.speak)
+  // A reply waits while the microphone is capturing the user: over a manual recording, or
+  // over a turn the conversation loop is already taking.
+  const capturing = () =>
+    conversation.talking() || (dictation.recording() && !conversation.running())
+  const replies = createReplyQueue(speech, capturing)
+  subscribeReplies(ctx, replies.submit)
   registerCommands(ctx, dictation, status, stop)
   registerEscape(dictation, conversation)
   registerPill(ctx, dictation, status, speech, stop, conversation)
