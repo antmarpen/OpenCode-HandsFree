@@ -117,7 +117,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 - Si hablas mientras se lee la respuesta, la lectura se corta y tu turno se envía en cuanto callas.
 - Con una respuesta sonando, el extremo de la píldora muestra el stop y solo calla la voz.
 - La `✕`, `Escape` o volver a pulsar la píldora detiene el ciclo y deja el modo listo para volver a empezar.
-- El ciclo se detiene si cambias de chat. El micrófono queda abierto mientras esperas y mientras se lee, así que con altavoces conviene usar auriculares.
+- Cambiar de chat pausa el ciclo y suelta el micrófono; al volver, se reanuda. La lectura sigue sonando al cambiar de chat. Mientras el ciclo está activo, el micrófono queda abierto mientras esperas y mientras se lee, así que con altavoces conviene usar auriculares.
 
 ## Settings > Voice
 
