@@ -88,4 +88,5 @@ src/gui/main/                 Secrets, credentials, process runner, transcriptio
 - The GUI plugin API is experimental (`./gui-experimental`) and may change between releases.
 - The GUI bundle must be one prebuilt CommonJS file. Only the modules the app provides may remain external: `effect`, `@opencode/plugin/gui`, `@opencode/plugin/gui/main`, `@opencode/plugin/rpc`, `@opencode/schema/rpc`, `@opencode/client`, `@opencode/client/effect`, `solid-js` and its submodules, `@opencode/client/solid`, plus `electron` and Node built-ins. Everything else is bundled.
 - Desktop loads GUI parts from plugins in the **global** `opencode.json(c)`.
+- `@opencode/plugin`, `effect` and `solid-js` are provided by the host at runtime, and the OpenCode loader refuses a plugin's own copy. They stay in `devDependencies` (for typecheck and the build) and as optional peers, never in `dependencies`: shipping them drags OpenCode's whole npm toolchain into every install.
 - Read session state where it is used (reactive getters); never capture a session object once in `setup`.
