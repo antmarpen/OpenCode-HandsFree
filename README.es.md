@@ -115,6 +115,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 
 - Lleva el micrófono, el turno del asistente y la reproducción como un solo ciclo. Mientras está activo, los interruptores de entrada y salida quedan bloqueados juntos.
 - Si hablas mientras se lee la respuesta, la lectura se corta y tu turno se envía en cuanto callas.
+- Una respuesta que llega mientras ya estás hablando espera en memoria y se lee cuando callas, para no tapar tu voz.
 - Con una respuesta sonando, el extremo de la píldora muestra el stop y solo calla la voz.
 - La `✕`, `Escape` o volver a pulsar la píldora detiene el ciclo y deja el modo listo para volver a empezar.
 - El ciclo se detiene si cambias de chat. El micrófono queda abierto mientras esperas y mientras se lee, así que con altavoces conviene usar auriculares.
@@ -173,7 +174,7 @@ Cada recompilación recarga la GUI en todas las ventanas. Si añades o cambias *
 - `src/gui.tsx`: entrada GUI que compone la definición, el setup de ventana y el proceso principal.
 - `src/gui/audio/`: helpers puros de WAV, medición y dispositivos.
 - `src/gui/main/`: secretos, credenciales, ejecución de procesos, transcripción, voz, modelos, voces y temporales.
-- `src/gui/window/`: dictado, bucle de conversación, entrega, reproducción, respuestas, comandos, píldora y encabezado.
+- `src/gui/window/`: dictado, bucle de conversación, entrega, reproducción, respuestas, cola de respuestas, comandos, píldora y encabezado.
 - `src/gui/settings/`: página de ajustes, filas y selectores de proveedor, modelo y voz.
 - `src/gui/i18n/`: catálogos en inglés y español.
 
@@ -187,6 +188,7 @@ Cada recompilación recarga la GUI en todas las ventanas. Si añades o cambias *
 
 - El audio se captura en la ventana y se envía al proceso principal como WAV en base64. Main sintetiza la voz y la ventana la reproduce con `<audio>` y `setSinkId`, que es la única forma de elegir el dispositivo de salida; Chromium decodifica WAV y MP3 sin programas externos.
 - Las respuestas se encolan por ventana: una respuesta larga no se pisa a sí misma, y empezar a dictar corta la cola y la reproducción en curso.
+- Una respuesta que llega mientras el micrófono graba se guarda en memoria, nunca en disco, y se lee al terminar la grabación: no tapa al usuario ni se cuela en la transcripción.
 - La lectura se dispara con `session.text.ended` por cada bloque de texto e ignora las sesiones hijas (subagentes).
 - El texto se limpia de Markdown y de URLs antes de hablarlo, pero conserva el contenido del código en línea porque suele ser lo importante de la frase; los bloques de código se omiten. Se trocea en frases de unos 600 caracteres.
 - Las tablas se leen como frases de celdas; desaparecen reglas, casillas, imágenes, notas al pie, emojis, fórmulas y corchetes sueltos. Los enlaces se leen por su texto; una dirección escrita se dice sin esquema ni query, con los separadores nombrados.
