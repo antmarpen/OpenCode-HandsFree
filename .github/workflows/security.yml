@@ -1,0 +1,71 @@
+name: Security
+
+# Required gate for main: the production tree stays empty (the host provides
+# @opencode/plugin, effect and solid-js), shipped dependencies have no high advisories,
+# no secret is committed and a pull request cannot add a vulnerable dependency.
+#
+# Protect main by requiring a pull request and these job names as status checks. Dev-only
+# advisories in the SDK tree are accepted because they never reach a user, so the audit
+# runs with --omit=dev.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    name: Production tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Require an empty dependencies field
+        run: |
+          node -e '
+            const deps = Object.keys(require("./package.json").dependencies ?? {});
+            if (deps.length > 0) {
+              console.error("Runtime dependencies are not allowed: " + deps.join(", "));
+              console.error("OpenCode provides @opencode/plugin, effect and solid-js; shipping them installs its whole npm toolchain.");
+              process.exit(1);
+            }
+          '
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The check only needs a pass or fail: no PR comment, no write permission.
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  review:
+    name: Review the change
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
