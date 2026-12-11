@@ -118,7 +118,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 - A reply that becomes ready while you are already talking waits in memory and is read once you stop, so it never covers your voice.
 - With a reply playing, the end of the pill shows the stop that only silences the voice.
 - `✕`, `Escape`, or pressing the pill again stops the loop and leaves the mode ready to start over.
-- The loop stops if you switch to another chat. The microphone stays open while waiting and while reading, so headphones are recommended on speakers.
+- Switching to another chat pauses the loop and releases the microphone; coming back resumes it. Reading keeps playing while you change chats. While the loop is active, the microphone stays open while waiting and while reading, so headphones are recommended on speakers.
 
 ## Settings > Voice
 

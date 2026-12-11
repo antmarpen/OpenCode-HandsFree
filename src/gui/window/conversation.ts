@@ -18,7 +18,7 @@ export interface Conversation {
   readonly phase: () => ConversationPhase
   /** Starts the loop for the routed chat. */
   start(): void
-  /** Stops the loop and goes back to the armed state, without leaving the mode. */
+  /** Stops the loop for the routed chat and goes back to the armed state, without leaving the mode. */
   stop(): void
 }
 
@@ -41,7 +41,8 @@ const TURN_VOICE_MS = 600
  * Runs a hands-free conversation in the routed chat: listens, closes the turn after a
  * silence, sends it, keeps listening while the agent works and lets the user talk over
  * a reply. Enabling the mode only arms it; the loop starts when the user presses the
- * composer pill, which is also how the mode stays out of the way until then.
+ * composer pill, which is also how the mode stays out of the way until then. Leaving a
+ * chat pauses its loop, and coming back resumes it until the user stops it.
  */
 export function createConversation(
   ctx: Ctx,
@@ -52,7 +53,9 @@ export function createConversation(
   const [phase, setPhase] = createSignal<ConversationPhase>("idle")
   const [running, setRunning] = createSignal(false)
 
-  /** Chat the loop was started for; the recording itself is tracked separately. */
+  /** Chats whose loop the user started; only the routed one drives the microphone. */
+  const engaged = new Set<string>()
+  /** Chat the loop is driving, or was paused in; the recording is tracked separately. */
   let runOwner: string | undefined
   /** Chat the current recording belongs to, when the driver started it. */
   let owner: string | undefined
@@ -113,70 +116,134 @@ export function createConversation(
     void dictation.toggle()
   }
 
+  /** Forgets the turn in progress without touching the loop's intent. */
+  const clearTurn = () => {
+    if (ducked) speech.restore()
+    owner = undefined
+    heard = false
+    voiceMs = 0
+    turnVoiceMs = 0
+    ducked = false
+    wasPlaying = false
+  }
+
+  /**
+   * Releases the microphone of the chat that owned it, without touching the playback:
+   * reading belongs to every chat, so a reply that started elsewhere keeps playing.
+   */
+  const pause = () => {
+    if (running()) {
+      dictation.cancel()
+      setRunning(false)
+    }
+
+    clearTurn()
+    setPhase("idle")
+  }
+
+  /** Drops the loop together with the playback it was driving. */
+  const halt = () => {
+    if (running()) {
+      dictation.cancel()
+      speech.cancel()
+      void ctx.main(Voice).stop().catch(() => {})
+      setRunning(false)
+    }
+
+    clearTurn()
+    setPhase("idle")
+  }
+
   const start = () => {
-    if (!modeOn() || !ready() || running()) return
+    const session = routed()
+    if (!session || !modeOn() || !ready() || running()) return
 
     // Pressing the pill is the user's turn: stop whatever was being read.
     speech.cancel()
     void ctx.main(Voice).stop().catch(() => {})
 
-    runOwner = routed()?.key
-    owner = undefined
-    heard = false
-    voiceMs = 0
-    turnVoiceMs = 0
+    engaged.add(session.key)
+    runOwner = session.key
+    clearTurn()
     nextListenAt = 0
     setRunning(true)
     setPhase("listening")
   }
 
   const stop = () => {
-    if (!running()) return
-
-    setRunning(false)
-    runOwner = undefined
-    owner = undefined
-    heard = false
-    voiceMs = 0
-    turnVoiceMs = 0
-    dictation.cancel()
-    speech.cancel()
-    void ctx.main(Voice).stop().catch(() => {})
-    setPhase("idle")
+    const key = routed()?.key ?? runOwner
+    if (key) engaged.delete(key)
+    if (runOwner === key) runOwner = undefined
+    halt()
   }
 
   const tick = () => {
     const session = routed()
 
-    if (!session || !readFlags(ctx, session).conversation) {
-      if (owner && dictation.recording()) dictation.cancel()
-      owner = undefined
-      heard = false
-      turnVoiceMs = 0
-      if (running()) setRunning(false)
-      setPhase("idle")
+    if (!session) {
+      pause()
       return
     }
 
-    if (!running()) {
-      if (owner && dictation.recording()) {
-        dictation.cancel()
-        owner = undefined
-      }
-      heard = false
-      turnVoiceMs = 0
-      setPhase("idle")
+    const key = session.key
+
+    if (!ctx.stores.voice(session).ready()) {
+      // The chat's switches are still loading: keep its loop paused until they arrive.
+      pause()
       return
+    }
+
+    if (!readFlags(ctx, session).conversation) {
+      // Leaving the mode also drops its loop, so it does not come back listening.
+      engaged.delete(key)
+      if (runOwner === key) {
+        runOwner = undefined
+        halt()
+      } else {
+        pause()
+      }
+      return
+    }
+
+    if (!engaged.has(key)) {
+      // The chat is armed, or its loop was stopped: nothing drives the microphone.
+      if (runOwner === key) {
+        runOwner = undefined
+        halt()
+      } else if (running()) {
+        pause()
+      } else {
+        clearTurn()
+        setPhase("idle")
+      }
+      return
+    }
+
+    if (runOwner !== key) {
+      // Another chat owned the loop: release its microphone first, then drive the chat
+      // that is routed now. The playback is left alone, because it belongs to its chat.
+      pause()
+      runOwner = key
+      nextListenAt = 0
+      setRunning(true)
+      setPhase("listening")
+    } else if (!running()) {
+      // Coming back to the chat the loop belongs to resumes it, also after a pause.
+      nextListenAt = 0
+      setRunning(true)
+      setPhase("listening")
     }
 
     if (!ready()) {
-      stop()
-      return
-    }
-
-    if (runOwner !== session.key) {
-      // The user moved to another chat: stop the loop and stay armed here.
-      stop()
+      // The engine lost what it needs (a key, a model): drop the loop instead of
+      // retrying a microphone it can no longer transcribe.
+      engaged.delete(key)
+      if (runOwner === key) {
+        runOwner = undefined
+        halt()
+      } else {
+        pause()
+      }
       return
     }
 
@@ -275,9 +342,7 @@ export function createConversation(
     if (!ctx.stores.settings.value.conversation.suspendOnBlur) return
 
     suspended = true
-    owner = undefined
-    heard = false
-    turnVoiceMs = 0
+    clearTurn()
     dictation.cancel()
     setPhase("suspended")
   }
