@@ -2,13 +2,15 @@ import { onCleanup } from "solid-js"
 import { createKeyed } from "@opencode/plugin/gui"
 import type { Ctx } from "../context"
 import { readFlags } from "../flags"
-import type { Speak } from "./speech"
 
 /**
  * Speaks each completed assistant text block in the chats where reading is on.
  * Subagent sessions are skipped: their text belongs to the parent's answer.
+ *
+ * Handing the block to `submit` keeps this module out of the decision of when it is read:
+ * a reply that becomes ready while the user is talking waits for them to stop.
  */
-export function subscribeReplies(ctx: Ctx, speak: Speak) {
+export function subscribeReplies(ctx: Ctx, submit: (text: string, id: string) => void) {
   createKeyed(
     () => ctx.servers.get("sidecar")?.data,
     (data) =>
@@ -23,7 +25,7 @@ export function subscribeReplies(ctx: Ctx, speak: Speak) {
             .find((item) => item.id === sessionID && item.server.id === "sidecar")
           if (!session || !readFlags(ctx, session).output) return
 
-          void speak(text, `${sessionID}:${assistantMessageID}:${ordinal}`)
+          submit(text, `${sessionID}:${assistantMessageID}:${ordinal}`)
         }),
       ),
   )
