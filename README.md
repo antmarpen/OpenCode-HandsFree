@@ -53,7 +53,7 @@ Or add it to the `plugins` array of your **global** `opencode.jsonc` (usually `%
 }
 ```
 
-Pin a version with `opencode-handsfree@0.1.0`. Restart OpenCode Desktop after the first install.
+Pin a version with `opencode-handsfree@0.1.1`. Restart OpenCode Desktop after the first install.
 
 ### From source
 
