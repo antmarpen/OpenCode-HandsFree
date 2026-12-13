@@ -45,12 +45,20 @@ Read [`AGENTS.md`](./AGENTS.md). The short version:
 
 The published package ships the GUI bundle already built: `prepack` runs `npm run build`, and `files` includes `dist`.
 
-```sh
-npm version patch   # or minor / major
-npm publish         # public unscoped package
-```
+1. Add the user-facing change to `[Unreleased]` in `CHANGELOG.md` in the pull request that makes it.
+2. For a release, move those entries to a new `## [X.Y.Z] - YYYY-MM-DD` section and leave `[Unreleased]` empty.
+3. Bump the version: `npm version patch --no-git-tag-version` (or `minor` / `major`).
+4. Commit `Release X.Y.Z` and open a pull request; `main` requires one.
+5. After the merge, tag the release on `main`:
 
-After publishing, check that a clean install works with `opencode plugin add opencode-handsfree@<version>` before announcing it.
+   ```sh
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+6. Publish to npm: `npm publish` (the account asks for its one-time password).
+7. The `Release notes` workflow creates or updates the GitHub release from the changelog section. To preview the notes locally, run `node scripts/release-notes.mjs <version> --output notes.md`.
+8. Check that a clean install works with `opencode plugin add opencode-handsfree@<version>` before announcing it.
 
 ## Security
 
