@@ -127,7 +127,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 | Recording | Transcribing | Conversation mode |
 | --- | --- | --- |
-| ![Composer pill while recording](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/dictate-recording.png) | ![Composer pill while transcribing](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/dictate-transcribe.png) | ![Composer pill in conversation mode](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/conversation.png) |
+| ![Composer pill while recording](docs/screenshots/dictate-recording.png) | ![Composer pill while transcribing](docs/screenshots/dictate-transcribe.png) | ![Composer pill in conversation mode](docs/screenshots/conversation.png) |
 
 ### Chat header
 
@@ -136,7 +136,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 - Every chat keeps its own switches through the plugin session store; new chats inherit the defaults from the settings.
 - The dictation switch is the single gate: when it is off there is no microphone icon, `Enter` and the shortcut do not dictate, and turning it off while recording or transcribing cancels the work.
 
-![Chat header voice menu](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/session-header-options.png)
+![Chat header voice menu](docs/screenshots/session-header-options.png)
 
 ### Conversation mode
 
@@ -155,7 +155,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 
 ### Input
 
-![Input settings](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-input.png)
+![Input settings](docs/screenshots/settings-input.png)
 
 - Engine: `Local` or `Cloud`.
 - Microphone: any input device or the system default.
@@ -167,7 +167,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 
 ### Output
 
-![Output settings](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-output.png)
+![Output settings](docs/screenshots/settings-output.png)
 
 - Engine: `Local` or `Cloud`.
 - Output device: available in the legacy 0.1.1 plugin only and pending upstream in OpenCode 2.6+ (the host Audio service has no output-device API yet); playback uses the system default output.
@@ -179,7 +179,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 
 ### Experimental
 
-![Experimental settings](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-experimental.png)
+![Experimental settings](docs/screenshots/settings-experimental.png)
 
 - Start new chats in conversation mode.
 - Silence after speech that closes a turn (1200 ms by default).

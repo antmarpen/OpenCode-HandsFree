@@ -127,7 +127,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 
 | Grabando | Transcribiendo | Modo conversación |
 | --- | --- | --- |
-| ![Píldora del compositor grabando](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/dictate-recording.png) | ![Píldora del compositor transcribiendo](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/dictate-transcribe.png) | ![Píldora del compositor en modo conversación](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/conversation.png) |
+| ![Píldora del compositor grabando](docs/screenshots/dictate-recording.png) | ![Píldora del compositor transcribiendo](docs/screenshots/dictate-transcribe.png) | ![Píldora del compositor en modo conversación](docs/screenshots/conversation.png) |
 
 ### Encabezado del chat
 
@@ -136,7 +136,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 - Cada chat conserva sus interruptores en el store de sesión del plugin; los chats nuevos heredan el valor por defecto de los ajustes.
 - El interruptor de dictado es la puerta única: con él apagado no hay icono de micrófono, `Enter` y el atajo no dictan, y apagarlo mientras graba o transcribe cancela el trabajo.
 
-![Menú de voz del encabezado](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/session-header-options.png)
+![Menú de voz del encabezado](docs/screenshots/session-header-options.png)
 
 ### Modo conversación
 
@@ -155,7 +155,7 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 
 ### Entrada
 
-![Ajustes de entrada](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-input.png)
+![Ajustes de entrada](docs/screenshots/settings-input.png)
 
 - Motor: `Local` o `Nube`.
 - Micrófono: cualquier dispositivo de entrada o el predeterminado del sistema.
@@ -167,7 +167,7 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 
 ### Salida
 
-![Ajustes de salida](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-output.png)
+![Ajustes de salida](docs/screenshots/settings-output.png)
 
 - Motor: `Local` o `Nube`.
 - Dispositivo de salida: solo disponible en el plugin legacy 0.1.1 y pendiente en OpenCode 2.6+ (el servicio `Audio` del host aún no tiene API de dispositivos de salida); la reproducción usa la salida predeterminada del sistema.
@@ -179,7 +179,7 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 
 ### Experimental
 
-![Ajustes experimentales](https://raw.githubusercontent.com/antmarpen/OpenCode-HandsFree/main/docs/screenshots/settings-experimental.png)
+![Ajustes experimentales](docs/screenshots/settings-experimental.png)
 
 - Empezar los chats nuevos en modo conversación.
 - Silencio tras la voz que cierra el turno (1200 ms por defecto).
