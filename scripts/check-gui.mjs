@@ -1,0 +1,44 @@
+import { execFileSync } from "node:child_process"
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const root = fileURLToPath(new URL("..", import.meta.url))
+const gui = path.join(root, "gui")
+
+function walk(dir) {
+  const files = []
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name)
+    if (statSync(full).isDirectory()) files.push(...walk(full))
+    else files.push(full)
+  }
+  return files
+}
+
+const files = walk(gui)
+const scripts = files.filter((file) => file.endsWith(".js"))
+for (const file of scripts) {
+  execFileSync(process.execPath, ["--check", file], { stdio: "inherit" })
+}
+
+const en = JSON.parse(readFileSync(path.join(gui, "locales", "en.json"), "utf8"))
+const es = JSON.parse(readFileSync(path.join(gui, "locales", "es.json"), "utf8"))
+const enKeys = Object.keys(en).sort()
+const esKeys = Object.keys(es).sort()
+if (JSON.stringify(enKeys) !== JSON.stringify(esKeys)) {
+  const missingEs = enKeys.filter((key) => !(key in es))
+  const missingEn = esKeys.filter((key) => !(key in en))
+  console.error("GUI locale catalogs differ", { missingEs, missingEn })
+  process.exit(1)
+}
+
+const manifest = readFileSync(path.join(gui, "plugin.toml"), "utf8")
+for (const required of ['id = "opencode-handsfree"', 'entry = "init.js"', 'app = "app.js"']) {
+  if (!manifest.includes(required)) {
+    console.error(`plugin.toml is missing ${required}`)
+    process.exit(1)
+  }
+}
+
+console.log(`gui checks passed (${scripts.length} scripts, ${enKeys.length} locale keys)`)

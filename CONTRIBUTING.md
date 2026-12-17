@@ -10,16 +10,18 @@ npm run typecheck
 npm run build
 ```
 
-- `npm run watch` rebuilds `dist/gui-experimental.cjs` on every change.
-- Desktop reloads the GUI part after each rebuild. When you add or change **Ipc methods**, restart OpenCode Desktop so the main process registers the new contract. The log line `voice: main ready { version }` tells you which bundle main loaded.
+- `gui/` is the Psychoscript plugin for OpenCode Desktop 2.6+; it needs no build step. Run `npm run dev` to launch Desktop with `--plugin-dir gui --plugin-hot`, then edit its `.js` files directly: saving reloads the plugin in the open window. `OPENCODE_DESKTOP_BIN` overrides the executable if it is not on `PATH` or in the default Windows install folder.
+- `npm run check:gui` checks the Psychoscript scripts, locale parity and `plugin.toml`; `npm run typecheck` includes `tsc --noEmit -p tsconfig.gui.json` with `checkJs` enabled against the 2.6.0 authoring declarations.
+- `npm run watch` / `npm run build` rebuild the legacy Electron/Solid bundle `dist/gui-experimental.cjs` for OpenCode Desktop 2.5.x.
+- Desktop reloads the GUI part after each rebuild/save. When you add or change **Ipc methods** in the legacy plugin, restart OpenCode Desktop so the main process registers the new contract.
 
 ## Definition of done
 
 - `npm run typecheck` and `npm run build` pass.
-- New user-facing strings are added to **both** `src/gui/i18n/en.ts` and `src/gui/i18n/es.ts`.
+- New user-facing strings are added to **both** `gui/locales/en.json` and `gui/locales/es.json` for 2.6+, and to **both** `src/gui/i18n/en.ts` and `src/gui/i18n/es.ts` for legacy changes.
 - Behavior changes are described in the pull request, not just the diff.
 
-There is no automated test suite yet. Pure helpers (`src/gui/text.ts`, `src/gui/audio/wav.ts`, `src/gui/audio/meter.ts`, `src/gui/main/urls.ts`) are kept free of host APIs so tests can be added around them.
+There is no automated host test suite yet. Pure helpers in `gui/lib/` and their legacy counterparts (`src/gui/text.ts`, `src/gui/audio/wav.ts`, `src/gui/audio/meter.ts`, `src/gui/main/urls.ts`) are kept free of host APIs so tests can be added around them. The mock harness used during development exercises setup/render paths with stubbed host services.
 
 ## Code conventions
 
@@ -28,7 +30,8 @@ Read [`AGENTS.md`](./AGENTS.md). The short version:
 - English for code, identifiers, comments, documentation, commit messages and file names.
 - Factory functions over classes; one responsibility per module; host wiring only composes.
 - Domain modules receive dependencies (`Secrets`, `Runner`, `Deliver`, `Speak`) instead of reaching into host context.
-- Secrets go through `safeStorage`; never write API keys to `opencode.json`, logs or stores in plain text.
+- Secrets go through the host `Secrets` service on 2.6+ and `safeStorage` on legacy 2.5.x; never write API keys to `opencode.json`, logs or stores in plain text.
+- Psychoscript code in `gui/` uses CommonJS (`require` / `module.exports`), no Node or DOM APIs, pure helpers outside host boundaries, and the host services declared in `plugin.toml`.
 
 ## Commits
 
@@ -43,7 +46,7 @@ Read [`AGENTS.md`](./AGENTS.md). The short version:
 
 ## Releasing
 
-The published package ships the GUI bundle already built: `prepack` runs `npm run build`, and `files` includes `dist`.
+The published package ships the Psychoscript plugin from `gui/` and the legacy 2.5.x bundle from `dist/`: `prepack` runs `npm run build` and `npm run check:gui`, and `files` includes both. Because `./gui-experimental` resolves to one target, the package published from this branch supports Desktop 2.6+; keep the 2.5.x line pinned to the legacy `0.1.1` release (or publish it from a separate legacy tag/tag name if it needs fixes).
 
 1. Add the user-facing change to `[Unreleased]` in `CHANGELOG.md` in the pull request that makes it.
 2. For a release, move those entries to a new `## [X.Y.Z] - YYYY-MM-DD` section and leave `[Unreleased]` empty.

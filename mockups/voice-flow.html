@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HandsFree · Dictado y conversación</title>
+<link rel="stylesheet" href="voice-flow.css">
+<main>
+  <div class="heading">
+    <h1>HandsFree</h1>
+    <div class="modes" aria-label="Modo de voz">
+      <button id="dictate" aria-pressed="true">Dictado</button>
+      <button id="talk" aria-pressed="false">Conversación</button>
+    </div>
+  </div>
+  <section class="app">
+    <div id="chat">
+      <header>
+        <strong>Prueba de voz</strong>
+        <button id="center" title="Centrar control" aria-label="Centrar control">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
+        </button>
+        <button id="panel" title="Panel lateral" aria-label="Panel lateral" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+        </button>
+      </header>
+      <div id="thread" role="log">
+        <div class="me">¿Puedes preparar un resumen de la reunión?</div>
+        <div class="answer">Claro. ¿Quieres que incluya también las tareas pendientes?</div>
+      </div>
+      <footer>
+        <div id="composer">
+          <textarea rows="1" id="text" aria-label="Mensaje" placeholder="Escribe un mensaje…" autocomplete="off"></textarea>
+          <div class="tools">＋　 Build　·　 GPT-6.3 Astra
+            <button id="send" aria-label="Enviar mensaje de prueba" title="Enviar mensaje de prueba" disabled>↑</button>
+          </div>
+        </div>
+      </footer>
+      <div id="pill" data-state="idle" role="group" aria-label="Control de voz">
+        <button id="mainAction" aria-label="Empezar dictado">
+          <svg id="mic" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 19v3"/></svg>
+          <svg id="bubbles" viewBox="0 0 24 24" hidden><path d="M4 4h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 3.5V15a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M19.5 8H20a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2v3l-4-3h-4"/></svg>
+          <span id="breath" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><canvas id="orbCanvas" width="128" height="128"></canvas></span>
+          <span id="processing" hidden><i></i><i></i><i></i><i></i></span>
+          <svg id="speaker" viewBox="0 0 24 24" hidden><path d="M3 9h4l5-4v14l-5-4H3ZM16 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/></svg>
+        </button>
+        <span id="wave" aria-hidden="true" hidden></span>
+        <button id="end" hidden>
+          <svg id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          <svg id="square" viewBox="0 0 24 24" hidden><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+    </div>
+    <aside><div>Explorador<br><br>⌄ gui<br>　› icons<br>　› services<br>　› window<br>　 init.js</div></aside>
+  </section>
+  <div class="status">
+    <span id="hint" role="status"></span>
+    <button id="simulate" hidden>Simular voz</button>
+  </div>
+  <div class="options">
+    <label><input id="enabled" type="checkbox" checked autocomplete="off"> Activar voz</label>
+    <label><input id="auto" type="checkbox" autocomplete="off"> Envío automático</label>
+    <label><input id="read" type="checkbox" checked autocomplete="off"> Leer respuestas</label>
+    <label>Silencio <select id="silence" disabled autocomplete="off">
+      <option value="600">0,6 s</option><option value="1200" selected>1,2 s</option>
+      <option value="2000">2 s</option><option value="3500">3,5 s</option>
+    </select></label>
+    <label>Color <select id="color" autocomplete="off"><option value="#405aff">Azul</option><option value="#202124">Grafito</option><option value="#14745c">Verde</option><option value="#8045c7">Violeta</option><option value="custom">Personalizado</option></select><input id="colorPicker" type="color" value="#405aff" title="Elegir color" aria-label="Color personalizado" autocomplete="off"></label>
+  </div>
+  <div class="info">
+    <p>Simulación local. Arrastra el control para moverlo. Las transcripciones y la lectura son de ejemplo; no se envía nada.</p>
+    <button id="input">Usar nivel del micrófono</button>
+  </div>
+  <p id="privacy" role="status">La prueba comienza sin acceso al micrófono.</p>
+  <details><summary>Capturas de la prueba nativa en Desktop</summary>
+    <img alt="Micrófono centrado" src="hf-orb-center.png">
+    <img alt="Cápsula de dictado con onda y cancelación" src="hf-orb-center-expanded.png">
+  </details>
+</main>
+<script src="voice-flow.js"></script>
+</html>

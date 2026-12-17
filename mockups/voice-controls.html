@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HandsFree · Micrófono flotante</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f6f6f6;color:#202124;font:14px/1.5 "Segoe UI",sans-serif}
+main{max-width:1010px;margin:5vh auto;padding:0 22px}
+h1{font-size:23px;margin:0;letter-spacing:-.7px}
+p{color:#62646a;margin:5px 0 16px}
+button,select{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #dedfe3;border-radius:8px;padding:7px 11px}
+button:hover{filter:brightness(.96)}
+button:focus-visible,select:focus-visible{outline:2px solid #3759ef;outline-offset:3px}
+button[aria-pressed=true]{color:white;background:#202124;border-color:#202124}
+nav,header,.tools,.options,#orb,#wave{display:flex;align-items:center;gap:8px}
+nav,.options{flex-wrap:wrap;margin:16px 0}
+nav button{font-size:13px}
+#panelButton{margin-left:auto}
+.stage{display:flex;height:440px;background:white;border:1px solid #dedfe3;border-radius:13px;overflow:hidden;box-shadow:0 8px 26px #2222}
+.chat{position:relative;min-width:0;flex:1;container-type:inline-size}
+header{height:48px;border-bottom:1px solid #eee;padding:0 18px;font-size:13px;justify-content:space-between}
+.thread{max-width:740px;padding:26px 6%;margin:auto}
+.user{background:#f4f4f5;padding:9px 14px;width:fit-content;margin-left:auto;border-radius:12px}
+.answer{margin-top:24px;max-width:84%;line-height:1.75}
+footer{position:absolute;bottom:15px;width:91%;max-width:720px;left:50%;transform:translateX(-50%)}
+.composer{padding:10px 12px;border:1px solid #dedfe4;border-radius:12px;background:white;box-shadow:0 2px 6px #0001}
+textarea{resize:none;display:block;width:100%;height:43px;border:none;outline:none;font:inherit}
+.composer:focus-within{border-color:#aaa}
+.tools{color:#777;font-size:12px}
+.tools b{margin-left:auto;background:#202124;color:white;text-align:center;width:26px;font-size:17px;border-radius:7px}
+aside{width:0;transition:width .24s;overflow:hidden;background:#fafafa;white-space:nowrap;color:#65666a;font-size:13px}
+aside.open{width:min(32%,310px);border-left:1px solid #eee}
+aside div{padding:17px}
+#orb{--color:#405aff;--size:42px;--radius:50%;gap:6px;position:absolute;right:96px;bottom:140px;max-width:calc(100% - 16px);touch-action:none}
+#orb button{padding:0;display:grid;place-items:center;flex:none}
+#orb #mic{width:var(--size);height:var(--size);border-radius:var(--radius);background:var(--color);color:white;border:none}
+#mic svg{width:53%;height:53%}
+#wave{gap:1px;border:1px solid #e7e7e7;background:#fafafa;border-radius:24px;padding:0 12px;height:38px;overflow:hidden;justify-content:center;min-width:0}
+#wave i{background:#343434;border-radius:2px;flex:none;width:2px}
+#orb.wave-right{flex-direction:row-reverse}
+#orb #mic{cursor:grab}
+#orb.dragging #mic{cursor:grabbing}
+.position-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0}
+.position-tools label{display:flex;align-items:center;gap:6px;flex:initial}
+.position-tools input{accent-color:#405aff}
+#orb #stop{border-radius:50%;width:36px;height:36px;color:#ce2739;font-size:17px}
+#trigger{margin-bottom:7px;font-size:13px}
+#orb.menu{left:0;right:auto;bottom:calc(100% + 6px);background:white;box-shadow:0 4px 16px #0002;padding:6px;border:1px solid #eee;border-radius:13px}
+.options{gap:14px}
+label{display:grid;gap:4px;font-size:12px;color:#666;flex:1}
+select{font-size:14px;color:#202124;min-width:118px}
+#note{border-left:2px solid #405aff;padding-left:12px}
+details{color:#666}
+summary{cursor:pointer}
+img{vertical-align:middle;border-radius:6px;margin:8px 8px 0 0}
+@media(max-width:600px){main{margin:16px auto;padding:0 12px}#panelButton{margin:0}.stage{font-size:13px}.options{gap:9px}.thread{padding:18px 5%}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+<main>
+<h1>HandsFree · Micrófono flotante</h1>
+<p>Prueba el micrófono y abre el panel lateral. La onda es simulada y no se graba audio.</p>
+<nav aria-label="Vista previa">
+ <button id="float" aria-pressed="true">Flotante</button>
+ <button id="menu" aria-pressed="false">Sobre el compositor</button>
+ <button id="panelButton" aria-pressed="false">Abrir panel lateral</button>
+</nav>
+<div class="stage">
+ <section id="chat" class="chat">
+  <header><strong>Conversación por voz</strong> ···</header>
+  <div class="thread">
+   <div class="user">¿Puedo seguir hablando mientras reviso el código?</div>
+   <div class="answer">Sí. Abre el panel lateral y verás cómo el micrófono se desplaza para dejarte sitio.</div>
+  </div>
+  <footer id="footer">
+   <button id="trigger" hidden>Voz</button>
+   <div class="composer">
+    <textarea placeholder="Escribe un mensaje…" aria-label="Mensaje de prueba"></textarea>
+    <div class="tools">＋　Build　·　GPT-6.3 Astra <b>↑</b></div>
+   </div>
+  </footer>
+  <div id="orb">
+   <div id="wave" aria-hidden="true" hidden></div>
+   <button id="stop" aria-label="Detener lectura" title="Detener lectura" hidden>■</button>
+   <button id="mic" aria-label="Iniciar conversación" title="Iniciar conversación">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+     <g id="symbol"><rect x="5.7" y="1.3" width="4.6" height="8.8" rx="2.3"/><path d="M12.6 7.3v.8a4.6 4.6 0 0 1-9.2 0v-.8M8 12.9v1.8"/></g>
+     <path id="cross" d="M4 4l8 8M12 4l-8 8" stroke-width="1.7" style="display:none"/>
+    </svg>
+   </button>
+  </div>
+ </section>
+ <aside id="panel"><div>Explorador<br><br>⌄ gui<br>　› icons<br>　› services<br>　› window<br>　 init.js</div></aside>
+</div>
+ <div class="options">
+ <label>Tamaño<select id="size"><option>36 px</option><option selected>42 px</option><option>52 px</option><option>60 px</option></select></label>
+ <label>Color<select id="color"><option value="#405aff">Azul</option><option value="#18765f">Verde</option><option value="#7d45c3">Violeta</option><option value="#242428">Grafito</option><option value="#c3374c">Rojo</option></select></label>
+ <label>Forma<select id="shape"><option value="50%">Círculo</option><option value="30%">Redondeada</option><option value="12%">Cuadrada</option></select></label>
+ <label>Onda<select id="style"><option value="mirror">Barras finas</option><option value="soft">Suave</option><option value="pulse">Pulso</option></select></label>
+ <label>Estado<select id="state"><option value="idle">En espera</option><option value="active">Escuchando</option><option value="playing">Leyendo</option></select></label>
+ </div>
+ <div class="position-tools">
+  <label><input id="anchored" type="checkbox"> Bloquear posición</label>
+  <button id="resetPosition" type="button">Restablecer posición</button>
+  <small>Arrastra el micrófono o muévelo con las flechas.</small>
+ </div>
+<p id="note">El botón mantiene su distancia al borde derecho del chat. Al pulsarlo, la onda se abre hacia la izquierda.</p>
+<details><summary>Capturas reales de la prueba nativa</summary>
+ <img src="hf-orb-idle.png" alt="Micrófono circular"><img src="hf-orb-active.png" alt="Onda y botón de cancelación">
+</details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const orb = $("orb");
+const bars = Array.from({length:50}, () => $("wave").appendChild(document.createElement("i")));
+let frame = 0;
+const DEFAULT_RIGHT = 96, DEFAULT_BOTTOM = 140, DRAG_THRESHOLD = 5;
+let drag = null, suppressClick = false;
+let right = DEFAULT_RIGHT, bottom = DEFAULT_BOTTOM;
+function clampPosition() {
+    if (orb.classList.contains("menu")) return;
+    const chat = $("chat"), size = $("mic").offsetWidth;
+    const x = Math.max(8, Math.min(right, chat.clientWidth - size - 8));
+    const y = Math.max(8, Math.min(bottom, chat.clientHeight - size - 8));
+    const left = chat.clientWidth - x - size;
+    const flip = left < x;
+    orb.classList.toggle("wave-right", flip);
+    orb.style.maxWidth = `${Math.max(left,x) + size - 8}px`;
+    orb.style.left = flip ? `${left}px` : "auto";
+    orb.style.right = flip ? "auto" : `${x}px`;
+    orb.style.bottom = `${y}px`;
+}
+function savePosition() {
+    try { localStorage.setItem("voice-controls-position", JSON.stringify({right,bottom})); } catch {}
+}
+function resetPosition() {
+    right = DEFAULT_RIGHT;
+    bottom = DEFAULT_BOTTOM;
+    savePosition();
+    clampPosition();
+}
+function restorePosition() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("voice-controls-position"));
+        if (Number.isFinite(saved?.right) && Number.isFinite(saved?.bottom)) {
+            right = saved.right;
+            bottom = saved.bottom;
+        }
+    } catch {}
+    clampPosition();
+}
+function move(x,y) {
+    const chat = $("chat"), size = $("mic").offsetWidth;
+    right = Math.max(8, Math.min(x, chat.clientWidth-size-8));
+    bottom = Math.max(8, Math.min(y, chat.clientHeight-size-8));
+    clampPosition();
+}
+function draw() {
+    if ($("wave").hidden) return;
+    bars.forEach((bar,i) => {
+        const x = i + frame;
+        const envelope = Math.sin(x * .125) ** 4;
+        const mode = $("style").value;
+        const amplitude = mode === "pulse" ? Math.sin(frame * .13) ** 2 :
+            mode === "soft" ? envelope : envelope * (.25 + .75 * Math.abs(Math.sin(x * 1.4)));
+        bar.style.height = 2 + 2 * Math.round(9 * amplitude) + "px";
+    });
+    frame++;
+}
+function setState(state) {
+    const idle = state === "idle";
+    $("state").value = state;
+    $("wave").hidden = idle;
+    $("stop").hidden = state !== "playing";
+    $("symbol").style.display = idle ? "" : "none";
+    $("cross").style.display = idle ? "none" : "";
+    $("mic").title = idle ? "Iniciar conversación" : "Cancelar conversación";
+    $("mic").setAttribute("aria-label", $("mic").title);
+    orb.hidden = false;
+    draw();
+}
+function placement(menu) {
+    $("float").setAttribute("aria-pressed", String(!menu));
+    $("menu").setAttribute("aria-pressed", String(menu));
+    $("trigger").hidden = !menu;
+    orb.hidden = false;
+    orb.classList.toggle("menu", menu);
+    if (menu) {
+        orb.classList.remove("wave-right");
+        orb.style.maxWidth = orb.style.left = orb.style.top = orb.style.right = orb.style.bottom = "";
+    }
+    $(menu ? "footer" : "chat").append(orb);
+    if (!menu) restorePosition();
+    $("note").textContent = menu
+        ? "El desplegable se cierra al escribir. Pulsa Voz para abrirlo de nuevo."
+        : "Arrastra el botón para moverlo. Las flechas también lo desplazan; el reinicio restaura la posición predeterminada.";
+    $("anchored").disabled = $("resetPosition").disabled = menu;
+}
+$("panelButton").onclick = () => {
+    const open = $("panel").classList.toggle("open");
+    $("panelButton").textContent = open ? "Cerrar panel lateral" : "Abrir panel lateral";
+    $("panelButton").setAttribute("aria-pressed", String(open));
+};
+$("size").onchange = e => { orb.style.setProperty("--size", parseInt(e.target.value,10)+"px"); clampPosition(); };
+$("color").onchange = e => orb.style.setProperty("--color", e.target.value);
+$("shape").onchange = e => orb.style.setProperty("--radius", e.target.value);
+$("style").onchange = draw;
+$("state").onchange = e => setState(e.target.value);
+$("mic").onclick = () => setState($("state").value === "idle" ? "active" : "idle");
+$("mic").addEventListener("pointerdown", event => {
+    if (event.button !== 0 || $("anchored").checked || orb.classList.contains("menu")) return;
+    suppressClick = false;
+    const chat = $("chat").getBoundingClientRect(), mic = $("mic").getBoundingClientRect();
+    drag = {x:event.clientX,y:event.clientY,right:chat.right-mic.right,bottom:chat.bottom-mic.bottom,moved:false};
+    $("mic").setPointerCapture(event.pointerId);
+});
+$("mic").addEventListener("pointermove", event => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx,dy) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    orb.classList.add("dragging");
+    move(drag.right-dx, drag.bottom-dy);
+});
+$("mic").addEventListener("pointerup", () => {
+    if (!drag) return;
+    if (drag.moved) { suppressClick = true; savePosition(); }
+    drag = null; orb.classList.remove("dragging");
+});
+$("mic").addEventListener("pointercancel", () => {
+    drag = null; orb.classList.remove("dragging");
+});
+$("mic").addEventListener("click", event => {
+    if (suppressClick) { event.stopImmediatePropagation(); suppressClick = false; }
+}, true);
+$("mic").addEventListener("keydown", event => {
+    const deltas = {ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};
+    if (!deltas[event.key] || $("anchored").checked || orb.classList.contains("menu")) return;
+    event.preventDefault();
+    const [dx,dy] = deltas[event.key];
+    move(right-dx,bottom-dy);
+    savePosition();
+});
+$("resetPosition").onclick = resetPosition;
+$("anchored").onchange = e => $("mic").setAttribute("aria-description",
+    e.target.checked ? "Posición anclada; desactiva para mover" : "Arrastra para mover o usa las flechas");
+$("stop").onclick = () => setState("active");
+$("menu").onclick = () => placement(true);
+$("float").onclick = () => placement(false);
+$("trigger").onclick = () => orb.hidden = !orb.hidden;
+document.querySelector("textarea").onfocus = () => { if (orb.classList.contains("menu")) orb.hidden = true; };
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(draw,64);
+restorePosition();
+new ResizeObserver(clampPosition).observe($("chat"));
+</script>
+</html>

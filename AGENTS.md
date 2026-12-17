@@ -7,23 +7,30 @@
 
 ## What this project is
 
-`opencode-handsfree` is an OpenCode Desktop plugin that adds bidirectional voice:
+`opencode-handsfree` adds bidirectional voice to OpenCode Desktop:
 
 - dictation: microphone -> speech-to-text model (local or cloud) -> composer;
 - playback: assistant text -> TTS (local or cloud) -> speakers;
 - per-session switches, persisted through the plugin stores;
 - a settings page under Settings > Voice.
 
+It supports two desktop generations from one repository:
+
+- **OpenCode Desktop 2.6+**: Psychoscript plugin in `gui/` (`plugin.toml`, `init.js` window half, `app.js` app half, plain CommonJS JavaScript, host services only). The root `package.json` exports `./gui-experimental` to `gui/plugin.toml`.
+- **OpenCode Desktop 2.5.x**: legacy Electron/Solid GUI under `src/gui/`, built by Vite to `dist/gui-experimental.cjs`. It is kept for the `0.1.1` line and uses the `@opencode/plugin` 2.5.1 SDK. A single npm package version cannot expose both GUI formats because `./gui-experimental` has one target.
+
 ## Commands
 
 ```powershell
 npm install
-npm run typecheck   # tsc --noEmit
-npm run build       # vite build -> dist/gui-experimental.cjs
-npm run watch       # rebuild the GUI bundle on change
+npm run dev         # launch Desktop 2.6+ with gui/ and --plugin-hot (live reload on save)
+npm run typecheck   # legacy tsc + gui checkJs + GUI syntax/locale checks
+npm run check:gui   # Psychoscript script syntax, locale parity, manifest sanity
+npm run build       # vite build -> dist/gui-experimental.cjs (legacy 2.5.x)
+npm run watch       # rebuild the legacy GUI bundle on change
 ```
 
-Definition of done for any change: `npm run typecheck` and `npm run build` both pass.
+Definition of done for any change: `npm run typecheck` and `npm run build` both pass. The Psychoscript plugin in `gui/` needs no build; load it with `npm run dev` (or `opencode-desktop --plugin-dir gui --plugin-hot`) on 2.6+.
 
 ## Commits
 
@@ -35,26 +42,41 @@ Definition of done for any change: `npm run typecheck` and `npm run build` both 
 ## Architecture rules
 
 - **Quality over features.** Prefer clear, small, single-purpose modules over clever or dense code.
-- **No monoliths.** A file with more than one responsibility must be split. Host wiring (`setup`, `main`) only composes modules; it does not implement behavior.
-- **Factory functions over classes.** Export interfaces plus `createX(...)` functions. Use a class only when it owns identity and state that a closure cannot express.
-- **Pure helpers stay pure.** Text cleanup, chunking, WAV encoding, script building and similar logic must not touch host APIs. Keep them in their own modules so they can be reasoned about (and tested) in isolation.
-- **Dependency direction.** `main.ts` and `window.tsx` depend on domain modules, never the other way around. Domain modules receive what they need as parameters (`Secrets`, `Runner`, `Deliver`, `Speak`) instead of reaching into host context.
-- **One i18n source.** Every user-facing string comes from `ctx.t(...)`. Add the key to `i18n/en.ts` and `i18n/es.ts` in the same change. English is the fallback; Spanish must be complete.
-- **Secrets never leave the OS keychain.** API keys go through `safeStorage`. Never write them to `opencode.json`, logs, or the window store.
+- **No monoliths.** A file with more than one responsibility must be split. Host wiring (`setup`, `main`, `init.js`, `app.js`) only composes modules; it does not implement behavior.
+- **Factory functions over classes.** Export `createX(...)` functions. Use a class only when it owns identity and state that a closure cannot express.
+- **Pure helpers stay pure.** Text cleanup, chunking, WAV slicing, base64/multipart, URL and settings defaults logic must not touch host APIs. Keep them in their own modules so they can be reasoned about (and tested) in isolation.
+- **Dependency direction.** `init.js` and `window.tsx` depend on domain modules, never the other way around. Psychoscript services receive the runtime façade (`rt`, with host services and stores) or explicit parameters instead of reaching into the plugin context.
+- **One i18n source per plugin.** Every user-facing string comes from `I18n.T(...)` in `gui/` (catalogs in `gui/locales/en.json` and `es.json`) or `ctx.t(...)` in the legacy GUI (`src/gui/i18n/en.ts` and `es.ts`). Update both languages in the same change. English is the fallback; Spanish must be complete.
+- **Secrets never leave the OS keychain.** On 2.6+ API keys go through the host `Secrets` service; on legacy they go through `safeStorage`. Never write them to `opencode.json`, logs, or plugin stores in plain text.
+- **Psychoscript is CommonJS and host-only.** `gui/` uses `require`/`module.exports`, no ESM syntax, no Node/DOM/Electron APIs, no `fetch`; use host services (`Audio`, `Process`, `Http`, `Secrets`, `Store`, `Server`, `Toast`, `I18n`, `Popover`, `Layout`, `System`, `App`). Declare every privileged capability in `gui/plugin.toml` (currently `microphone`, `network`, `process`, `secrets`, `server-write`).
+- **No process-specific work at module scope (legacy).** Imports of `electron`, Node built-ins and DOM-only modules in `src/gui/` must be inert until a function runs.
 
 ## Window / main split
 
-The `./gui-experimental` bundle is evaluated in both the Electron main process and every window:
+Legacy `./gui-experimental` (Desktop 2.5.x) is evaluated in both the Electron main process and every window:
 
 - `src/gui.tsx` exports `Plugin.define({ ...definition, setup, main })`.
 - `setup` runs in each window: registries (commands, pill, settings page), DOM/microphone access, composer writes.
 - `main` runs once in Electron main: child processes, `fetch` with API keys, audio playback, `safeStorage`, temp files.
-- Never run process-specific work at module scope. Imports of `electron`, Node built-ins and DOM-only modules must be inert until a function runs.
+
+Psychoscript `gui/` (Desktop 2.6+) has two halves:
+
+- `gui/init.js` (`plugin.defineWindow`) runs once per window: UI contributions, audio capture/playback, dictation, conversation loop, settings page and speech.
+- `gui/app.js` (`plugin.defineApp`) runs once per process: cross-window reply deduplication through the `Contracts` API.
+- No DOM, Node or Electron APIs exist there. The host owns the composer pill capsule, settings controls and player.
 
 ## File map
 
 ```
-src/index.ts                  Minimal server half: plugin id and the credential RPC.
+gui/plugin.toml               Psychoscript plugin manifest (Desktop 2.6+): id, entry, app, capabilities.
+gui/init.js                   Psychoscript window half composition.
+gui/app.js                    Psychoscript app half: cross-window reply claim coordinator.
+gui/lib/                      Pure helpers: text, wav, base64, multipart, urls, errors, settings, flags, status, runtime.
+gui/services/                 Psychoscript services: secrets, credentials, providers, models, transcription, speech, delivery, dictation, conversation.
+gui/window/                   Psychoscript UI: commands, header, pills, replies, reply queue, settings page/view/controls.
+gui/locales/                  English and Spanish JSON catalogs for Psychoscript.
+gui/icons/                    Plugin SVG icons.
+src/index.ts                  Shared server half: plugin id and the credential RPC.
 src/rpc.ts                    RPC contract for OpenCode provider credentials.
 src/gui.tsx                   GUI entry: composes setup and main.
 src/gui/definition.ts         Stores and i18n declarations.

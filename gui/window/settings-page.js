@@ -1,0 +1,318 @@
+const { createSettingsView } = require("./settings-view");
+const { normalizeColor } = require("../lib/control-color");
+const { validSilence } = require("../lib/settings");
+
+function registerSettingsPage(rt, deps) {
+    const { secretState, providers, status, speech, models } = deps;
+    const initial = rt.settings.get();
+
+    const editors = {
+        binary: rt.ctx.CreateEditor(initial.transcribe.localBinary),
+        localModel: rt.ctx.CreateEditor(initial.transcribe.localModel),
+        language: rt.ctx.CreateEditor(initial.transcribe.language),
+        transcribeURL: rt.ctx.CreateEditor(initial.transcribe.cloudURL),
+        speakURL: rt.ctx.CreateEditor(initial.speak.cloudURL),
+        speakVoiceCloud: rt.ctx.CreateEditor(initial.speak.cloudVoice),
+        localRate: rt.ctx.CreateEditor(String(initial.speak.localRate)),
+        silence: rt.ctx.CreateEditor(String(initial.conversation.silenceMs)),
+        secretTranscribe: rt.ctx.CreateEditor(""),
+        secretSpeak: rt.ctx.CreateEditor(""),
+        // Reserved slots keep the color editor on a fresh host ordinal after hot reloads
+        // that reused an older secure field at the same position.
+        colorPad1: rt.ctx.CreateEditor(""),
+        colorPad2: rt.ctx.CreateEditor(""),
+        colorPad3: rt.ctx.CreateEditor(""),
+        colorPad4: rt.ctx.CreateEditor(""),
+        controlColor: rt.ctx.CreateEditor(initial.controlColor),
+    };
+
+    const state = {
+        tab: "input",
+        modelOptions: { transcribe: null, speak: null },
+        loadingModels: { transcribe: false, speak: false },
+        voiceOptions: null,
+        loadingVoices: false,
+        deviceOptions: [
+            { value: "", label: rt.I18n.T("settings.inputDevice.default") },
+        ],
+        loadingDevices: false,
+        testing: false,
+    };
+
+    function updateSettings(mutate) {
+        rt.settings.update(mutate);
+        rt.refresh();
+    }
+
+    function bindText(editor, apply) {
+        editor.Changed.Connect((text) => {
+            rt.settings.update((draft) => apply(draft, String(text || "")));
+        });
+        const commit = () => rt.refresh();
+        editor.FocusChanged.Connect((focused) => {
+            if (focused === false) commit();
+        });
+        editor.Submitted.Connect(commit);
+    }
+
+    function bindNumber(editor, apply) {
+        editor.Changed.Connect((text) => {
+            const parsed = Number.parseFloat(String(text || "").replace(",", "."));
+            if (!Number.isFinite(parsed)) return;
+            rt.settings.update((draft) => apply(draft, parsed));
+        });
+        const commit = () => rt.refresh();
+        editor.FocusChanged.Connect((focused) => {
+            if (focused === false) commit();
+        });
+        editor.Submitted.Connect(commit);
+    }
+
+    bindText(editors.binary, (draft, text) => {
+        draft.transcribe.localBinary = text;
+    });
+    bindText(editors.localModel, (draft, text) => {
+        draft.transcribe.localModel = text;
+    });
+    bindText(editors.language, (draft, text) => {
+        draft.transcribe.language = text;
+    });
+    bindText(editors.transcribeURL, (draft, text) => {
+        draft.transcribe.cloudURL = text;
+    });
+    bindText(editors.speakURL, (draft, text) => {
+        draft.speak.cloudURL = text;
+    });
+    bindText(editors.speakVoiceCloud, (draft, text) => {
+        draft.speak.cloudVoice = text;
+    });
+    bindNumber(editors.localRate, (draft, value) => {
+        draft.speak.localRate = value;
+    });
+    // A hot reload may retain a partially edited value. Only commit complete
+    // silence intervals, so typing "1200" never shortens a live conversation to 400 ms.
+    const silence = editors.silence;
+    const resetSilence = () => {
+        const saved = String(rt.settings.get().conversation.silenceMs);
+        if (silence.Text() !== saved) silence.SetText(saved);
+    };
+    const commitSilence = () => {
+        const value = Number(silence.Text().trim());
+        if (validSilence(value) && value !== rt.settings.get().conversation.silenceMs) {
+            updateSettings((draft) => {
+                draft.conversation.silenceMs = value;
+            });
+        }
+        resetSilence();
+    };
+    resetSilence();
+    silence.FocusChanged.Connect((focused) => {
+        if (!focused) commitSilence();
+    });
+    silence.Submitted.Connect(commitSilence);
+
+    const colorEditor = editors.controlColor;
+    const resetColor = () => {
+        const saved = rt.settings.get().controlColor;
+        if (colorEditor.Text() !== saved) colorEditor.SetText(saved);
+    };
+    const commitColor = () => {
+        const normalized = normalizeColor(colorEditor.Text());
+        if (normalized !== rt.settings.get().controlColor) {
+            updateSettings((draft) => {
+                draft.controlColor = normalized;
+            });
+        }
+        resetColor();
+    };
+    colorEditor.Changed.Connect((text) => {
+        const raw = String(text || "").trim();
+        if (!/^#?[0-9a-f]{6}$/i.test(raw)) return;
+        const normalized = normalizeColor(raw);
+        if (normalized !== rt.settings.get().controlColor) {
+            updateSettings((draft) => {
+                draft.controlColor = normalized;
+            });
+        }
+    });
+    resetColor();
+    colorEditor.FocusChanged.Connect((focused) => {
+        if (!focused) commitColor();
+    });
+    colorEditor.Submitted.Connect(commitColor);
+
+    async function loadModels(slot) {
+        if (state.loadingModels[slot]) return null;
+        state.loadingModels[slot] = true;
+        rt.refresh();
+        let options = null;
+        try {
+            const settings = rt.settings.get();
+            const source = slot === "transcribe" ? settings.transcribe : settings.speak;
+            const result = await models({
+                slot,
+                url: source.cloudURL,
+                providerID: source.provider || undefined,
+            });
+            options = (result.models || []).map((model) => ({
+                value: model.id,
+                label:
+                    providers.modelName(source.provider, model.id) ||
+                    model.name ||
+                    model.id,
+            }));
+            state.modelOptions[slot] = options;
+        } catch (error) {
+            rt.Toast.Error(rt.I18n.T("status.listFailed"), String(error));
+        } finally {
+            state.loadingModels[slot] = false;
+            rt.refresh();
+        }
+        return options;
+    }
+
+    async function loadVoices() {
+        if (state.loadingVoices) return null;
+        state.loadingVoices = true;
+        rt.refresh();
+        let options = null;
+        try {
+            const voices = await rt.Audio.VoicesAsync();
+            options = (voices || [])
+                .map((voice) => {
+                    const id = String(voice.id || voice.name || "");
+                    const name = String(voice.name || voice.id || "");
+                    const locale = voice.locale ? ` (${voice.locale})` : "";
+                    return { value: id, label: `${name}${locale}` };
+                })
+                .filter((option) => option.value !== "");
+            state.voiceOptions = options;
+        } catch (error) {
+            rt.Toast.Error(rt.I18n.T("status.listFailed"), String(error));
+        } finally {
+            state.loadingVoices = false;
+            rt.refresh();
+        }
+        return options;
+    }
+
+    async function loadDevices() {
+        if (state.loadingDevices) return null;
+        state.loadingDevices = true;
+        rt.refresh();
+        let options = null;
+        try {
+            const devices = await rt.Audio.ListInputDevicesAsync();
+            options = [
+                { value: "", label: rt.I18n.T("settings.inputDevice.default") },
+                ...(devices || []).map((device, index) => ({
+                    value: String(device.id || ""),
+                    label:
+                        String(device.name || "") ||
+                        `${rt.I18n.T("settings.inputDevice.fallback")} ${index + 1}`,
+                })),
+            ];
+            state.deviceOptions = options;
+        } catch (error) {
+            rt.Toast.Error(rt.I18n.T("status.listFailed"), String(error));
+        } finally {
+            state.loadingDevices = false;
+            rt.refresh();
+        }
+        return options;
+    }
+
+    async function ensureModels(slot) {
+        if (state.loadingModels[slot]) return null;
+        const cached = state.modelOptions[slot];
+        if (Array.isArray(cached) && cached.length > 0) return cached;
+        return loadModels(slot);
+    }
+
+    async function ensureVoices() {
+        if (state.loadingVoices) return null;
+        if (Array.isArray(state.voiceOptions) && state.voiceOptions.length > 0) {
+            return state.voiceOptions;
+        }
+        return loadVoices();
+    }
+
+    async function ensureDevices() {
+        if (state.loadingDevices) return null;
+        return loadDevices();
+    }
+
+    async function testSpeech() {
+        if (state.testing) return;
+        state.testing = true;
+        rt.refresh();
+        try {
+            await speech.speak(
+                rt.I18n.T("settings.test.text"),
+                `test:${rt.System.Now()}:${rt.System.RandomId()}`
+            );
+        } finally {
+            state.testing = false;
+            rt.refresh();
+        }
+    }
+
+    async function saveSecret(slot, editor) {
+        const saved = await secretState.save(slot, editor.Text());
+        if (saved) editor.SetText("");
+    }
+
+    async function removeSecret(slot, editor) {
+        const removed = await secretState.remove(slot);
+        if (removed) editor.SetText("");
+    }
+
+    void loadDevices();
+
+    const settingsView = createSettingsView(rt, {
+        secretState,
+        providers,
+        status,
+        editors,
+        state,
+        updateSettings,
+        actions: {
+            ensureModels,
+            ensureVoices,
+            ensureDevices,
+            testSpeech,
+            saveSecret,
+            removeSecret,
+        },
+    });
+
+    rt.ctx.AddSettingsPage({
+        id: "voice",
+        icon: "outline-audio",
+        title: rt.I18n.T("settings.title"),
+        description: rt.I18n.T("settings.description"),
+        entries: [
+            {
+                id: "voice-engine-input",
+                title: rt.I18n.T("settings.engine"),
+                description: rt.I18n.T("settings.section.input"),
+                keywords: "voice dictation stt microphone dictado voz",
+            },
+            {
+                id: "voice-engine-output",
+                title: rt.I18n.T("settings.voice"),
+                description: rt.I18n.T("settings.section.output"),
+                keywords: "voice tts speech read aloud respuestas leer voz",
+            },
+            {
+                id: "voice-conversation-default",
+                title: rt.I18n.T("settings.section.conversation"),
+                description: rt.I18n.T("settings.conversation.default.description"),
+                keywords: "conversation hands-free experimental conversacion manos libres",
+            },
+        ],
+        render: (view) => settingsView.render(view),
+    });
+}
+
+module.exports = { registerSettingsPage };
