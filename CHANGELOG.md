@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
-- Nothing yet.
+- Psychoscript GUI plugin for OpenCode Desktop 2.6+: `plugin.toml`, window half, app-half reply coordinator, settings page, header popover, composer pills, conversation mode, cloud/local transcription and speech, host keychain secrets and capability declarations.
+- Cloud speech defaults to `mp3` instead of `wav`; playback hands received bytes straight to the host player without plugin-side temporary files, and output-device selection is documented as pending an upstream `Audio` API.
+- Filesystem-free local whisper.cpp path through the host `Process` service and a temporary-file shell wrapper.
+- GUI syntax, locale parity and manifest checks in `npm run typecheck`.
+
+### Changed
+
+- Package export `./gui-experimental` now points to `gui/plugin.toml` for Desktop 2.6+; OpenCode Desktop 2.5.x remains on the legacy `0.1.1` Electron/Solid build.
+- `@opencode/plugin` is pinned to 2.5.1 for the legacy build, with 2.6.0 authoring declarations installed under an alias.
+- Output device selection is not available on 2.6+ yet.
+- Conversation replies duck while the user speaks until the first sound ends, then restore after a short silence; sustained speech still barges in and stops playback. Cloud speech uses `Audio.SetVolume` when the host exposes it and temporarily pauses/resumes the clip otherwise.
+- Release lines are split: `0.2.x` targets OpenCode Desktop 2.6+ and `0.1.x` remains the maintenance line for Desktop 2.5.x, documented in the READMEs with the `latest` and `legacy` npm tags.
 
 ### Internal
 
@@ -49,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Voice page.
 - Experimental conversation mode with silence-based turn closing and barge-in.
 
-[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/antmarpen/OpenCode-HandsFree/releases/tag/v0.1.0

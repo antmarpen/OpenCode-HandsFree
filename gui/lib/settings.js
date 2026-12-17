@@ -1,0 +1,97 @@
+const { DEFAULT_CONTROL_COLOR, normalizeColor } = require("./control-color");
+
+const DEFAULT_SETTINGS = {
+    controlColor: DEFAULT_CONTROL_COLOR,
+    inputEngine: "local",
+    outputEngine: "local",
+    autoSend: false,
+    defaultInput: false,
+    defaultOutput: false,
+    conversation: {
+        default: false,
+        silenceMs: 1200,
+        suspendOnBlur: true,
+    },
+    transcribe: {
+        inputDevice: "",
+        localBinary: "whisper-cli",
+        localModel: "",
+        language: "auto",
+        cloudURL: "https://api.openai.com/v1",
+        cloudModel: "",
+        cloudModelName: "",
+        provider: "",
+    },
+    speak: {
+        localEnabled: false,
+        localVoice: "",
+        localRate: 1,
+        cloudURL: "https://api.openai.com/v1",
+        cloudModel: "",
+        cloudModelName: "",
+        cloudVoice: "alloy",
+        /** MP3 is much smaller than WAV and supported by the host player and most TTS APIs. */
+        format: "mp3",
+        provider: "",
+    },
+};
+
+function isPlain(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+function merge(base, value) {
+    if (Array.isArray(base)) {
+        return Array.isArray(value) ? value.slice() : base.slice();
+    }
+    if (isPlain(base)) {
+        const out = {};
+        const source = isPlain(value) ? value : {};
+        for (const key of Object.keys(base)) {
+            out[key] = merge(base[key], source[key]);
+        }
+        return out;
+    }
+    if (value === undefined || value === null || typeof value !== typeof base) {
+        return base;
+    }
+    return value;
+}
+
+function validSilence(value) {
+    return Number.isInteger(value) && value >= 400 && value <= 5000;
+}
+
+function createSettings(Store) {
+    const holder = Store.Value("settings", clone(DEFAULT_SETTINGS));
+
+    function get() {
+        const settings = merge(DEFAULT_SETTINGS, holder.Get());
+        settings.controlColor = normalizeColor(settings.controlColor);
+        if (!validSilence(settings.conversation.silenceMs)) {
+            settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
+        }
+        return settings;
+    }
+
+    function update(mutate) {
+        const draft = get();
+        mutate(draft);
+        holder.Set(draft);
+        return draft;
+    }
+
+    return {
+        get,
+        update,
+        version: () => holder.Version(),
+        changed: holder.Changed,
+        defaults: DEFAULT_SETTINGS,
+    };
+}
+
+module.exports = { DEFAULT_SETTINGS, clone, merge, createSettings, validSilence };
