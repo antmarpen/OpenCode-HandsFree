@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - Psychoscript GUI plugin for OpenCode Desktop 2.6+: `plugin.toml`, window half, app-half reply coordinator, settings page, header popover, composer pills, conversation mode, cloud/local transcription and speech, host keychain secrets and capability declarations.
@@ -60,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Voice page.
 - Experimental conversation mode with silence-based turn closing and barge-in.
 
-[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/antmarpen/OpenCode-HandsFree/releases/tag/v0.1.0
