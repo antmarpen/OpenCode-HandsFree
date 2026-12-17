@@ -120,10 +120,10 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 
 ### Píldora del compositor
 
-- La cápsula del micrófono muestra el estado grabando, transcribiendo o conversación mediante su icono, tono y tooltip. La cápsula la posee el host, así que la onda en vivo y la zona de clic dividida antiguas ya no están disponibles en 2.6+.
-- El micrófono solo aparece cuando el dictado tiene un proveedor configurado y el interruptor de dictado del chat está activado.
-- Mientras se lee una respuesta aparece una cápsula de detener voz separada que corta la cola y el audio en curso.
-- En modo conversación la cápsula cambia al icono de conversación; al pulsarla empieza el ciclo.
+- El plugin dibuja un control de voz flotante sobre la ventana, con el color de acento de **Settings > Voice > Experimental > Appearance** (azul por defecto). Se recoloca al abrir o cerrar el panel lateral y se puede arrastrar; su desplazamiento vertical se conserva hasta reiniciar.
+- En reposo o armado muestra un botón circular compacto; al grabar o hablar se expande en una píldora con la onda en vivo y un botón de cancelar; al procesar muestra la animación de trabajo y el botón de parar; escuchando en conversación muestra el orbe animado. El micrófono solo aparece cuando el dictado tiene un proveedor configurado y el interruptor de dictado del chat está activado.
+- Mientras se lee una respuesta, el control cambia a una píldora de detener voz que corta la cola y el audio en curso.
+- En modo conversación el control cambia al icono de conversación o al orbe; al pulsar el orbe empieza el ciclo.
 
 | Grabando | Transcribiendo | Modo conversación |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 - Lleva el micrófono, el turno del asistente y la reproducción como un solo ciclo. Mientras está activo, los interruptores de entrada y salida quedan bloqueados juntos.
 - Mientras se lee una respuesta, un sonido breve como una tos baja la reproducción cloud al 30% y devuelve el volumen normal tras unos 700 ms de silencio; si la voz se mantiene (unos 600 ms con voz), se detiene la reproducción y continúa tu turno. El plugin usa el método `Audio.SetVolume` del host cuando está disponible y, en builds del host que aún no lo exponen, pausa y reanuda el clip activo temporalmente. La voz local del sistema (`SpeakAsync`) no se puede bajar de volumen, así que ahí solo aplica el corte por interrupción.
 - Una respuesta que llega mientras ya estás hablando espera en memoria y se lee cuando callas, para no tapar tu voz.
-- Mientras suena una respuesta aparece una cápsula de detener voz separada de la del micrófono.
+- Mientras suena una respuesta, el control flotante cambia a su píldora de detener voz.
 - `Escape`, `/voice off` o volver a pulsar la píldora detiene el ciclo y deja el modo listo para volver a empezar.
 - Cambiar de chat pausa el ciclo y suelta el micrófono; al volver, se reanuda. La lectura sigue sonando al cambiar de chat. La captura del host 2.6+ devuelve un buffer por turno, así que el ciclo escucha por capturas y recorta el silencio al cerrar cada turno; con altavoces conviene usar auriculares.
 

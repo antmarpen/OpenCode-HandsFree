@@ -198,7 +198,18 @@ function renderMenu(rt, status) {
         )
     );
 
-    return ui.col({ key: "voice-menu-body", w: "full", pad: 2, gap: 2 }, rows);
+    return ui.col(
+        {
+            key: "voice-menu-body",
+            w: "full",
+            pad: 2,
+            gap: 2,
+            radius: 6,
+            fill: "surface-1",
+            shadow: "floating",
+        },
+        rows
+    );
 }
 
 module.exports = { registerHeader };

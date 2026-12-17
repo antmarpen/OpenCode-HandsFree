@@ -120,10 +120,10 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 ### Composer pill
 
-- The mic capsule shows the recording, transcribing or conversation state through its icon, tone and tooltip. The host owns the capsule, so the old custom live waveform and split click zone are not available in 2.6+.
-- The microphone only appears when dictation has a provider configured and the chat's dictation switch is on.
-- While a reply is being read, a separate stop-speaking capsule appears that cuts the queued audio and the current playback.
-- In conversation mode the capsule switches to the conversation icon; pressing it starts the loop.
+- The plugin draws a floating voice control over the window, using the accent color from **Settings > Voice > Experimental > Appearance** (blue by default). It follows the available chat width when the side panel opens or closes, and can be dragged; its vertical offset is kept until restart.
+- Idle and armed states show a compact circular button; recording and voice states expand into a pill with the live waveform and a cancel button; processing shows the working animation and stop button; conversation listening shows the animated orb. The microphone is only shown when dictation has a provider configured and the chat's dictation switch is on.
+- While a reply is being read, the control switches to a stop-speaking pill that cuts the queued audio and the current playback.
+- In conversation mode the control switches to the conversation icon or orb; pressing the orb starts the loop.
 
 | Recording | Transcribing | Conversation mode |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 - It drives the microphone, the assistant turn and the playback as a single loop. While it is on, the input and output switches stay locked together.
 - While a reply is being read, a short sound such as a cough lowers cloud playback to 30% and restores full volume after about 700 ms of silence; sustained voice (about 600 ms voiced) stops playback and continues your turn. The plugin uses the host `Audio.SetVolume` method when available and temporarily pauses/resumes the active clip on host builds that do not expose it yet. Local OS speech (`SpeakAsync`) cannot be ducked, so barge-in still stops it.
 - A reply that becomes ready while you are already talking waits in memory and is read once you stop, so it never covers your voice.
-- A stop-speaking capsule is shown while a reply plays, separate from the mic capsule.
+- While a reply plays, the floating control switches to its stop-speaking pill.
 - `Escape`, `/voice off`, or pressing the pill again stops the loop and leaves the mode ready to start over.
 - Switching to another chat pauses the loop and releases the microphone; coming back resumes it. Reading keeps playing while you change chats. The 2.6+ host capture API returns one buffer per turn, so the loop listens in captures and trims silence after closing each turn; headphones are recommended on speakers.
 

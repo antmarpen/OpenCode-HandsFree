@@ -269,7 +269,6 @@ function registerFloatingControl(rt, deps) {
                 return ui.row(
                     {
                         key: "hf-control-layer",
-                        w: "full",
                         h: 44,
                         justify: "center",
                         pin: { left: 0, right, bottom: Math.max(12, BASE_BOTTOM - offset.y) },
