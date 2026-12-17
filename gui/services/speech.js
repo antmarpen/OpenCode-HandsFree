@@ -5,6 +5,8 @@ const { speakCloud } = require("./speech-cloud");
 
 /** Characters per spoken chunk: short enough to stop quickly, long enough to sound natural. */
 const CHUNK_SIZE = 600;
+/** How quiet the reply gets while the user talks over it: audible, but not covering. */
+const DUCKED_VOLUME = 0.3;
 
 function clampRate(rate) {
     if (!Number.isFinite(rate) || rate <= 0) return 1;
@@ -20,6 +22,11 @@ function clampRate(rate) {
  * Pending: the host Audio service has no output-device listing or sink selection yet. When
  * `Audio.ListOutputDevicesAsync` / a `deviceId` play option lands upstream, re-add the output
  * device setting and pass the selected sink here.
+ *
+ * Pending: the host Audio service has no live volume control yet. `duck`/`restore` use the
+ * standard `Audio.SetVolume` method when the library exposes it; until then they fall back
+ * to pausing and resuming the active cloud clip. When the host exposes `SetVolume`, delete
+ * the fallback branch and keep `SetVolume` as the only ducking path.
  */
 function createSpeech(rt, credentials) {
     let generation = 0;
@@ -28,6 +35,23 @@ function createSpeech(rt, credentials) {
     let lastError = "";
     let hushed = "";
     let currentID = "";
+    let volume = 1;
+    /** Active cloud clip, so the temporary pause fallback does not touch a stale clip. */
+    let activeClip = null;
+
+    /** Runtime check until the host type declarations include `Audio.SetVolume`. */
+    function hasLiveVolume() {
+        const audio = /** @type {any} */ (rt.Audio);
+        return typeof audio.SetVolume === "function";
+    }
+
+    function setLiveVolume(value) {
+        volume = Math.max(0, Math.min(1, value));
+        if (!hasLiveVolume()) return;
+        try {
+            /** @type {any} */ (rt.Audio).SetVolume(volume);
+        } catch {}
+    }
 
     function setSpeaking(value) {
         if (speaking === value) return;
@@ -79,9 +103,23 @@ function createSpeech(rt, credentials) {
                     resolved.key
                 );
                 if (ticket !== generation) return;
-                const completed = await rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
-                    volume: 1,
-                });
+                const clip = { paused: false };
+                activeClip = clip;
+                let completed = false;
+                try {
+                    const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
+                        volume: hasLiveVolume() ? volume : 1,
+                    });
+                    // TEMPORARY FALLBACK: the host has no live volume yet. Pause the clip
+                    // instead of lowering it; switch to `Audio.SetVolume` once exposed.
+                    if (!hasLiveVolume() && volume < 1) {
+                        clip.paused = true;
+                        rt.Audio.Pause();
+                    }
+                    completed = await playback;
+                } finally {
+                    if (activeClip === clip) activeClip = null;
+                }
                 if (ticket !== generation) return;
                 if (!completed) return;
                 if (index + 1 < parts.length) {
@@ -117,6 +155,35 @@ function createSpeech(rt, credentials) {
         return job;
     }
 
+    /** Lowers the reply while the user talks, so it does not cover their voice. */
+    function duck() {
+        volume = DUCKED_VOLUME;
+        if (hasLiveVolume()) {
+            setLiveVolume(DUCKED_VOLUME);
+            return;
+        }
+        // TEMPORARY FALLBACK: pause/resume until the host exposes `Audio.SetVolume`.
+        if (activeClip && !activeClip.paused) {
+            activeClip.paused = true;
+            rt.Audio.Pause();
+        }
+    }
+
+    /** Puts the reply back to its volume, when the sound was a cough. */
+    function restore() {
+        volume = 1;
+        if (hasLiveVolume()) {
+            setLiveVolume(1);
+            return;
+        }
+        // TEMPORARY FALLBACK: resume a clip paused by `duck` until live volume exists.
+        const clip = activeClip;
+        if (clip && clip.paused) {
+            clip.paused = false;
+            rt.Audio.Resume();
+        }
+    }
+
     function cancel() {
         generation++;
         queue = Promise.resolve();
@@ -126,6 +193,8 @@ function createSpeech(rt, credentials) {
         }
         lastError = "";
         currentID = "";
+        volume = 1;
+        activeClip = null;
         rt.Audio.Stop();
         rt.Audio.StopSpeaking();
         setSpeaking(false);
@@ -134,6 +203,8 @@ function createSpeech(rt, credentials) {
     return {
         speak,
         speaking: () => speaking,
+        duck,
+        restore,
         cancel,
     };
 }

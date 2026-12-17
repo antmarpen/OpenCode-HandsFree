@@ -9,6 +9,8 @@ const VOICE_LEVEL = 0.22;
 const BARGE_MS = 600;
 /** Voiced silence that resets the barge-in accumulator. */
 const BARGE_QUIET_MS = 1500;
+/** Silence after which the reply gets its volume back. */
+const BARGE_RESTORE_MS = 700;
 /** Voiced time that makes a sound the user's own: less than this is a cough or echo. */
 const TURN_VOICE_MS = 600;
 
@@ -16,7 +18,8 @@ const TURN_VOICE_MS = 600;
  * Runs a hands-free conversation in the routed chat. The host capture API returns the whole
  * buffer on stop, so each listening turn is its own capture: the driver watches the level
  * signal and restarts listening when the host releases the microphone. Transcription
- * runs independently. Barge-in stops playback instead of ducking it.
+ * runs independently. The reply is quietened while the user talks over it; prolonged voice
+ * stops playback instead.
  */
 function createConversation(rt, deps) {
     const { dictation, speech, status, stopSpeaking } = deps;
@@ -35,6 +38,7 @@ function createConversation(rt, deps) {
     let voiceMs = 0;
     let smoothedLevel = 0;
     let turnVoiceMs = 0;
+    let ducked = false;
     let nextListenAt = 0;
     let opening = false;
     let closing = false;
@@ -82,6 +86,10 @@ function createConversation(rt, deps) {
     }
 
     function clearTurn() {
+        if (ducked) {
+            ducked = false;
+            speech.restore();
+        }
         owner = undefined;
         heard = false;
         smoothedLevel = 0;
@@ -239,6 +247,10 @@ function createConversation(rt, deps) {
         const playing = speech.speaking();
 
         if (wasPlaying && !playing) {
+            if (ducked) {
+                ducked = false;
+                speech.restore();
+            }
             if (!heard || turnVoiceMs < TURN_VOICE_MS) {
                 dictation.discardCapture();
                 clearTurn();
@@ -267,12 +279,24 @@ function createConversation(rt, deps) {
 
         if (playing && voiced) {
             voiceMs += TICK_MS;
-        } else if (!playing || now - lastVoice > BARGE_QUIET_MS) {
+            // The reply quiets down at the first sound, so it never covers the first word; a
+            // burst like a cough brings the volume back as soon as the sound stops.
+            if (!ducked) {
+                ducked = true;
+                speech.duck();
+            }
+        } else if (ducked && now - lastVoice > BARGE_RESTORE_MS) {
+            ducked = false;
+            speech.restore();
+        }
+
+        if (!playing || now - lastVoice > BARGE_QUIET_MS) {
             voiceMs = 0;
         }
 
         if (playing && voiceMs >= BARGE_MS) {
             stopSpeaking();
+            ducked = false;
             voiceMs = 0;
             wasPlaying = false;
         }
