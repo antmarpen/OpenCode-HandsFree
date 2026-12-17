@@ -46,22 +46,31 @@ Read [`AGENTS.md`](./AGENTS.md). The short version:
 
 ## Releasing
 
-The published package ships the Psychoscript plugin from `gui/` and the legacy 2.5.x bundle from `dist/`: `prepack` runs `npm run build` and `npm run check:gui`, and `files` includes both. Because `./gui-experimental` resolves to one target, the package published from this branch supports Desktop 2.6+; keep the 2.5.x line pinned to the legacy `0.1.1` release (or publish it from a separate legacy tag/tag name if it needs fixes).
+The package has two release lines because `./gui-experimental` can only resolve to one target:
+
+- **`0.2.x` — Desktop 2.6+ (`main`, npm `latest`):** ships the Psychoscript plugin from `gui/` and the legacy bundle in `dist/`; `prepack` verifies both with `npm run build` and `npm run check:gui`.
+- **`0.1.x` — Desktop 2.5.x (`legacy-2.5`, npm `legacy`):** ships the legacy Electron/Solid GUI built to `dist/gui-experimental.cjs`. This branch receives compatibility fixes only.
+
+Publish the 2.6+ line as `0.2.x` (the first release is `0.2.0`); never publish a 2.6+ build under `0.1.x`. When the first `0.2.x` is published, point the `legacy` dist-tag at the latest `0.1.x` release so Desktop 2.5.x keeps a stable install target:
+
+```sh
+npm dist-tag add opencode-handsfree@0.1.1 legacy
+```
 
 1. Add the user-facing change to `[Unreleased]` in `CHANGELOG.md` in the pull request that makes it.
 2. For a release, move those entries to a new `## [X.Y.Z] - YYYY-MM-DD` section and leave `[Unreleased]` empty.
 3. Bump the version: `npm version patch --no-git-tag-version` (or `minor` / `major`).
-4. Commit `Release X.Y.Z` and open a pull request; `main` requires one.
-5. After the merge, tag the release on `main`:
+4. Commit `Release X.Y.Z` and open a pull request against the release branch (`main` for 2.6+, `legacy-2.5` for 2.5.x).
+5. After the merge, tag the release on that branch:
 
    ```sh
    git tag vX.Y.Z
    git push origin vX.Y.Z
    ```
 
-6. Publish to npm: `npm publish` (the account asks for its one-time password).
+6. Publish to npm: `npm publish` on `main` (`latest`), or `npm publish --tag legacy` on `legacy-2.5` so `latest` stays on the 2.6+ line. The account asks for its one-time password.
 7. The `Release notes` workflow creates or updates the GitHub release from the changelog section. To preview the notes locally, run `node scripts/release-notes.mjs <version> --output notes.md`.
-8. Check that a clean install works with `opencode plugin add opencode-handsfree@<version>` before announcing it.
+8. Check that clean installs work before announcing: `opencode plugin add opencode-handsfree@<version>` for 2.6+ and `opencode plugin add opencode-handsfree@legacy` (or `@0.1.x`) for 2.5.x.
 
 ## Security
 

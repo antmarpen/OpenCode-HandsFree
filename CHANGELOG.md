@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@opencode/plugin` is pinned to 2.5.1 for the legacy build, with 2.6.0 authoring declarations installed under an alias.
 - Output device selection is not available on 2.6+ yet.
 - Conversation replies duck while the user speaks until the first sound ends, then restore after a short silence; sustained speech still barges in and stops playback. Cloud speech uses `Audio.SetVolume` when the host exposes it and temporarily pauses/resumes the clip otherwise.
+- Release lines are split: `0.2.x` targets OpenCode Desktop 2.6+ and `0.1.x` remains the maintenance line for Desktop 2.5.x, documented in the READMEs with the `latest` and `legacy` npm tags.
 
 ### Internal
 
