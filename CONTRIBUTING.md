@@ -39,6 +39,7 @@ Read [`AGENTS.md`](./AGENTS.md). The short version:
 ## Pull requests
 
 - One concern per pull request.
+- Reference the related issue in the pull request description (for example `Closes #15`) so the work stays linked to the issue.
 - Say what changed and how you verified it; UI changes deserve a screenshot.
 - New features are welcome if they stay within the plugin's scope: voice in, voice out, and the hands-free loop.
 - `main` is protected production. Start `feature/...`, `fix/...` or `chore/...` branches from the active `release/<version>` branch and target that release branch with the pull request. Never target `main` directly or push to it.
