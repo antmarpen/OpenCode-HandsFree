@@ -43,6 +43,7 @@
   ],
   "scripts": {
     "dev": "node scripts/dev-gui.mjs",
+    "test": "node --test \"tests/*.cjs\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.gui.json && node scripts/check-gui.mjs",
     "check:gui": "node scripts/check-gui.mjs",
     "prepack": "npm run check:gui"
