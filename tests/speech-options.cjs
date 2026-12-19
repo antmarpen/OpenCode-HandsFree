@@ -27,6 +27,7 @@ const {
     normalizeCloudSpeed,
 } = load("gui/lib/speech-options.js");
 const { speakCloud } = load("gui/services/speech-cloud.js");
+const { createSettings } = load("gui/lib/settings.js");
 
 test("clamps local rate and cloud speed to the provider range", () => {
     assert.equal(MIN_RATE, 0.25);
@@ -50,6 +51,44 @@ test("cloud speed is optional and empty values stay unset", () => {
     assert.equal(normalizeCloudSpeed("1,5"), 1.5);
     assert.equal(normalizeCloudSpeed(9), 4);
     assert.equal(normalizeCloudSpeed(0.1), 0.25);
+});
+
+test("settings preserve engines and normalized cloud speed across updates", () => {
+    let stored = {
+        inputEngine: "cloud",
+        outputEngine: "cloud",
+        speak: { provider: "prov", cloudSpeed: 1.5 },
+    };
+    const settings = createSettings({
+        Value: () => ({
+            Get: () => stored,
+            Set: (value) => {
+                stored = JSON.parse(JSON.stringify(value));
+            },
+            Version: () => 1,
+        }),
+    });
+    assert.equal(settings.get().inputEngine, "cloud");
+    assert.equal(settings.get().outputEngine, "cloud");
+    assert.equal(settings.get().speak.cloudSpeed, 1.5);
+
+    settings.update((draft) => {
+        draft.speak.cloudSpeed = 9;
+    });
+    assert.equal(settings.get().outputEngine, "cloud");
+    assert.equal(settings.get().inputEngine, "cloud");
+    assert.equal(settings.get().speak.cloudSpeed, 4);
+
+    settings.update((draft) => {
+        draft.outputEngine = "local";
+    });
+    assert.equal(settings.get().outputEngine, "local");
+    settings.update((draft) => {
+        draft.outputEngine = "cloud";
+        draft.speak.cloudSpeed = null;
+    });
+    assert.equal(settings.get().outputEngine, "cloud");
+    assert.equal(settings.get().speak.cloudSpeed, null);
 });
 
 test("cloud speech sends speed only when configured", async () => {

@@ -15,9 +15,6 @@ function registerSettingsPage(rt, deps) {
         transcribeURL: rt.ctx.CreateEditor(initial.transcribe.cloudURL),
         speakURL: rt.ctx.CreateEditor(initial.speak.cloudURL),
         speakVoiceCloud: rt.ctx.CreateEditor(initial.speak.cloudVoice),
-        cloudSpeed: rt.ctx.CreateEditor(
-            initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
-        ),
         localRate: rt.ctx.CreateEditor(String(initial.speak.localRate)),
         silence: rt.ctx.CreateEditor(String(initial.conversation.silenceMs)),
         secretTranscribe: rt.ctx.CreateEditor(""),
@@ -31,6 +28,10 @@ function registerSettingsPage(rt, deps) {
         colorPad5: rt.ctx.CreateEditor(""),
         controlColor: rt.ctx.CreateEditor(initial.controlColor),
         controlInk: rt.ctx.CreateEditor(initial.controlInk),
+        // New editors go last: the host keeps the n-th editor across hot reloads.
+        cloudSpeed: rt.ctx.CreateEditor(
+            initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
+        ),
     };
 
     const state = {
