@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings notifications now read the saved snapshot instead of a transient payload, so switching back to cloud after choosing a provider keeps the selected engine and model.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
