@@ -1,4 +1,5 @@
 const { readFlags, setVoice, toggleFlag } = require("../lib/flags");
+const { resolveTarget } = require("../lib/target");
 
 /**
  * Commands and slash entries: /dictate, /voice on|off|input|output|settings,
@@ -8,10 +9,10 @@ function registerCommands(rt, deps) {
     const { dictation, conversation, status, stop } = deps;
 
     const canDictate = () => {
-        const session = rt.Sessions.Routed();
-        if (!session) return false;
+        const target = resolveTarget(rt);
+        if (!target) return false;
         if (!status.inputReady()) return false;
-        const flags = readFlags(rt, session);
+        const flags = readFlags(rt, target);
         return flags.input && !flags.conversation;
     };
 

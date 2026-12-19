@@ -1,6 +1,7 @@
 const { inspect } = require("../lib/wav");
 const { trimTurn } = require("../lib/turn-audio");
 const { readFlags } = require("../lib/flags");
+const { resolveTarget } = require("../lib/target");
 const { createTurnQueue } = require("../lib/turn-queue");
 
 const MIN_SECONDS = 0.4;
@@ -81,9 +82,9 @@ function createDictation(rt, deps) {
 
     async function start(nextMode, barge) {
         if (handle || starting || (working && nextMode !== "conversation")) return false;
-        const session = rt.Sessions.Routed();
-        if (!session) return false;
-        if (!readFlags(rt, session.id).input) {
+        const resolved = resolveTarget(rt);
+        if (!resolved) return false;
+        if (!readFlags(rt, resolved).input) {
             rt.Toast.Info(rt.I18n.T("status.inputOff"));
             return false;
         }
@@ -138,7 +139,7 @@ function createDictation(rt, deps) {
 
             handle = capture;
             mode = nextMode;
-            target = { id: session.id, serverId: session.serverId || "local" };
+            target = { ...resolved };
             recording = true;
             level = 0;
             capturedAt = rt.System.Now();
@@ -219,7 +220,7 @@ function createDictation(rt, deps) {
         const session = taken.target;
         const quiet =
             currentMode === "conversation" ||
-            Boolean(session && readFlags(rt, session.id).conversation);
+            Boolean(session && readFlags(rt, session).conversation);
 
         working = true;
         stateChanged();
@@ -266,12 +267,12 @@ function createDictation(rt, deps) {
             }
             if (session) {
                 const send =
-                    currentMode === "conversation" || readFlags(rt, session.id).conversation;
-                void deps
-                    .deliver(session, text, { send })
-                    .catch((error) =>
-                        rt.Toast.Error(rt.I18n.T("status.sendFailed"), String(error))
-                    );
+                    currentMode === "conversation" || readFlags(rt, session).conversation;
+                try {
+                    await deps.deliver(session, text, { send });
+                } catch (error) {
+                    if (gen === generation) rt.Toast.Error(rt.I18n.T("status.sendFailed"), String(error));
+                }
             }
         } catch (error) {
             if (gen !== generation) return;
@@ -287,7 +288,7 @@ function createDictation(rt, deps) {
 
     // Switching dictation off in the chat also stops what it already started.
     rt.voice.Changed.Connect((sessionId) => {
-        if (!target || target.id !== sessionId) return;
+        if (!target || target.draft || target.id !== sessionId) return;
         if (readFlags(rt, sessionId).input) return;
         if (recording || working) cancel();
     });
