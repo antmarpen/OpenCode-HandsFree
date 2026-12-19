@@ -168,8 +168,8 @@ Manual API keys are stored in the operating system keychain through the host `Se
 
 - Engine: `Local` or `Cloud`.
 - Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
-- Cloud: model, voice and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3.
-- Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster).
+- Cloud: model, voice, speed and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3. The speed slider and numeric field accept 0.25–4; an empty field uses the provider default. Long replies prefetch the next chunk while the current one plays.
+- Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
 - **Test** plays a short sample with the current output settings.
 
 * * *

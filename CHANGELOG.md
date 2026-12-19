@@ -7,24 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The local speech rate and cloud speech speed settings now use a slider alongside an editable numeric field, with values clamped to 0.25–4 and rounded to two decimals.
-
-### Fixed
-
-- Settings notifications now read the saved snapshot instead of a transient payload, so switching back to cloud after choosing a provider keeps the selected engine and model.
-
 ## [0.3.0] - 2026-12-19
 
 ### Added
 
 - Optional cloud speech speed setting in Settings > Output. When set, requests include `speed` in the OpenAI-compatible `/audio/speech` body (clamped to 0.25–4); leaving it empty uses the provider default and local rate stays independent.
+- Local rate and cloud speed settings use a slider alongside an editable numeric field, with values clamped to 0.25–4 and rounded to two decimals.
 - Cloud replies now prefetch the next speech chunk while the current chunk plays, removing most synthesis dead air between long chunks while keeping stop, barge-in and error handling intact.
 
 ### Fixed
 
 - The new cloud speed editor is appended after existing settings editors so hot reloads keep each host field bound to its setting.
+- Settings notifications now read the saved snapshot instead of a transient payload, so switching back to cloud after choosing a provider keeps the selected engine and model.
 
 ## [0.2.2] - 2026-12-19
 

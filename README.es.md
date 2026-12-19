@@ -168,8 +168,8 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 
 - Motor: `Local` o `Nube`.
 - Dispositivo de salida: todavía no disponible en OpenCode Desktop 2.6.4+ porque el servicio `Audio` del host no tiene API de dispositivos de salida; la reproducción usa la salida predeterminada del sistema.
-- Nube: modelo, voz y formato de respuesta, con las mismas reglas de proveedor o manual que la entrada. `mp3` es el predeterminado porque pesa mucho menos que WAV; cambia a `wav` si tu proveedor no acepta MP3.
-- Local: hay que activar explícitamente la voz del sistema antes de que se puedan leer respuestas; las voces se listan del sistema operativo y la velocidad es un multiplicador (1 es normal, 0,5 más lento, 2 más rápido).
+- Nube: modelo, voz, velocidad y formato de respuesta, con las mismas reglas de proveedor o manual que la entrada. `mp3` es el predeterminado porque pesa mucho menos que WAV; cambia a `wav` si tu proveedor no acepta MP3. El deslizador y el campo numérico de velocidad aceptan de 0,25 a 4; si el campo está vacío se usa el valor predeterminado del proveedor. Las respuestas largas precargan el siguiente fragmento mientras suena el actual.
+- Local: hay que activar explícitamente la voz del sistema antes de que se puedan leer respuestas; las voces se listan del sistema operativo y la velocidad es un multiplicador (1 es normal, 0,5 más lento, 2 más rápido) ajustable con un deslizador y un campo numérico.
 - **Probar** reproduce una muestra corta con los ajustes de salida actuales.
 
 * * *
