@@ -3,7 +3,7 @@ const { rmsToLevel } = require("../lib/meter");
 
 /** How often the driver reads the microphone level. */
 const TICK_MS = 40;
-/** Same logarithmic meter threshold as the legacy conversation driver. */
+/** Logarithmic meter threshold that separates voice from background silence. */
 const VOICE_LEVEL = 0.22;
 /** Voiced time needed to interrupt a spoken reply. */
 const BARGE_MS = 600;

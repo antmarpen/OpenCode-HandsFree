@@ -2,7 +2,7 @@
 const BARS = "∙ıI|";
 const SILENCE = BARS[0].repeat(64);
 
-// Map raw RMS to the legacy meter range, about -54 to -12 dBFS.
+// Map raw RMS to the logarithmic meter range, about -54 to -12 dBFS.
 function rmsToLevel(rms) {
     return rms > 0.002 ? Math.min(1, Math.log(rms / 0.002) / Math.log(125)) : 0;
 }

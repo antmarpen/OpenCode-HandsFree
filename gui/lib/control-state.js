@@ -1,6 +1,6 @@
 /**
  * Maps the voice services to the floating control's visual state. Kept pure so
- * priority rules can be tested without Electron or host services.
+ * priority rules can be tested without host services.
  */
 function resolveControlState(input) {
     const {

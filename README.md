@@ -1,6 +1,6 @@
 # opencode-handsfree
 
-Hands-free bidirectional voice for **OpenCode Desktop**: native Psychoscript GUI plugin for OpenCode 2.6+ and legacy Electron/Solid GUI for OpenCode 2.5.x.
+Hands-free bidirectional voice for **OpenCode Desktop 2.6.4+**: native Psychoscript GUI plugin and small server half. Older Desktop 2.5.x installs are served by the frozen legacy `0.1.1` release.
 
 [![CI](https://github.com/antmarpen/OpenCode-HandsFree/actions/workflows/ci.yml/badge.svg)](https://github.com/antmarpen/OpenCode-HandsFree/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -17,9 +17,9 @@ Hands-free bidirectional voice for **OpenCode Desktop**: native Psychoscript GUI
 
 ## Requirements
 
-- **OpenCode Desktop 2.6 or newer** for the Psychoscript plugin in `gui/` (`plugin.toml` + `init.js`/`app.js`). OpenCode Desktop 2.5.x is supported by the maintenance `0.1.x` line (legacy Electron/Solid GUI, currently `0.1.1`).
-- **Platform**: only Windows has been tested at runtime. The macOS and Linux local engine paths exist in the code but have not been verified; CI only checks that the project builds on Linux.
-- **Node.js** `20.19+` or `22.12+` to build (Vite 7).
+- **OpenCode Desktop 2.6.4 or newer** for the Psychoscript plugin in `gui/` (`plugin.toml` + `init.js`/`app.js`), which targets plugin contract `1.22`. Desktop 2.5.x must use the legacy `0.1.1` release (`legacy` npm tag / `legacy-2.5` branch); that legacy code is not part of `main`.
+- **Platform**: only Windows has been tested at runtime. The macOS and Linux local engine paths exist in the code but have not been verified; CI only checks typechecking and GUI checks on Linux.
+- **Node.js** `20.19+` or `22.12+` for development and typechecking.
 - **Local dictation** (optional): a speech-to-text CLI compatible with `whisper.cpp` (`whisper-cli`, `main.exe`, ...) and a `ggml-*.bin` model. The plugin records 16 kHz mono WAV, so no ffmpeg is needed.
 - **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux.
 - **Cloud** (optional): any provider that implements the OpenAI `/audio/transcriptions` and `/audio/speech` contract.
@@ -30,19 +30,16 @@ The plugin follows Semantic Versioning and keeps two release lines while both Op
 
 | Release line | OpenCode Desktop | Branch | npm tag | Install |
 | --- | --- | --- | --- | --- |
-| `0.2.x` (current) | 2.6+ | `rune-gui-plugin` → `main` | `latest` | `opencode plugin add opencode-handsfree` |
+| `0.2.x` (current) | 2.6.4+ | `main` | `latest` | `opencode plugin add opencode-handsfree` |
 | `0.1.x` (maintenance) | 2.5.x | `legacy-2.5` | `legacy` | `opencode plugin add opencode-handsfree@legacy` |
 
-- The jump from `0.1.x` to `0.2.x` is this plugin format change: 2.5.x loads the legacy Electron/Solid bundle built from `src/gui/` (`dist/gui-experimental.cjs`), while 2.6+ loads the Psychoscript plugin from `gui/` (`plugin.toml`). One npm version cannot expose both formats because `./gui-experimental` can only resolve to one target.
-- The 2.6+ line is developed on `rune-gui-plugin`; `main` becomes the 2.6+ release branch when `0.2.0` ships, while the legacy code stays on `legacy-2.5`.
-- `latest` tracks the 2.6+ line. Desktop 2.5.x users must pin the legacy line with the `legacy` dist-tag or an exact `0.1.x` version (currently `0.1.1`).
-- The `0.1.x` line receives compatibility fixes only; new features land on the 2.6+ line. When 2.5.x support ends, the `legacy-2.5` branch and the `legacy` dist-tag can be retired without changing the 2.6+ line.
-
-Until the first `0.2.x` release is published, the `legacy` npm dist-tag is not set yet: Desktop 2.5.x users should install `opencode-handsfree@0.1.1`.
+- The jump from `0.1.x` to `0.2.x` is the plugin format change: Desktop 2.5.x loads the legacy Electron/Solid bundle, while Desktop 2.6.4+ loads the Psychoscript plugin from `gui/` (`plugin.toml`). One npm version cannot expose both formats because `./gui-experimental` can only resolve to one target.
+- `main` only contains the Desktop 2.6.4+ Psychoscript plugin and server half; the legacy code is frozen at `0.1.1` on the `legacy-2.5` branch. `latest` tracks the 2.6.4+ line, and Desktop 2.5.x users must pin the legacy line with the `legacy` dist-tag or an exact `0.1.x` version (currently `0.1.1`).
+- The `0.1.x` line receives compatibility fixes only; new features land on the 2.6.4+ line. When 2.5.x support ends, the `legacy-2.5` branch and the `legacy` dist-tag can be retired without changing the 2.6.4+ line.
 
 ## How it works
 
-OpenCode 2.6+ runs the plugin as a **Psychoscript** plugin: `init.js` is the per-window half and `app.js` is the per-process coordinator.
+OpenCode Desktop 2.6.4+ runs the plugin as a **Psychoscript** plugin: `init.js` is the per-window half and `app.js` is the per-process coordinator.
 
 1. The host `Audio` service records 16 kHz mono WAV and reports the live RMS level.
 2. The window transcribes it through the host `Http` service (cloud) or a supervised `Process` (local whisper.cpp), reusing OpenCode provider credentials through the server half's RPC.
@@ -52,7 +49,7 @@ OpenCode 2.6+ runs the plugin as a **Psychoscript** plugin: `init.js` is the per
 
 API keys live in the operating system keychain through the host `Secrets` service. The manifest declares the privileged capabilities the plugin uses (`microphone`, `process`, `network`, `secrets`, `server-write`) and OpenCode asks for approval before running it.
 
-The legacy 0.1.1 GUI uses Electron's main process and `safeStorage` instead; its source remains under `src/gui/` and is built to `dist/gui-experimental.cjs`.
+The legacy `0.1.x` line (Desktop 2.5.x) lives on the `legacy-2.5` branch and is published under the `legacy` npm tag; `main` contains only the 2.6.4+ plugin.
 
 ## Install
 
@@ -64,12 +61,12 @@ The Psychoscript plugin is plain JavaScript and needs no build step on your mach
 opencode plugin add opencode-handsfree
 ```
 
-OpenCode 2.6+ shows a trust prompt listing the plugin's capabilities; choose **Enable**. After changing plugin files it asks again. It also loads plugins copied to the Rune data folder (`%APPDATA%\rune-opencode\plugins\opencode-handsfree` on Windows) or passed with `opencode-desktop --plugin-dir <folder>`.
+OpenCode Desktop 2.6.4+ shows a trust prompt listing the plugin's capabilities; choose **Enable**. After changing plugin files it asks again. It also loads plugins copied to the Rune data folder (`%APPDATA%\rune-opencode\plugins\opencode-handsfree` on Windows) or passed with `opencode-desktop --plugin-dir <folder>`.
 
-On **OpenCode Desktop 2.5.x** install the legacy line explicitly (pin the exact version today; use the `legacy` dist-tag once `0.2.0` is published):
+On **OpenCode Desktop 2.5.x** install the legacy `0.1.1` line explicitly:
 
 ```sh
-opencode plugin add opencode-handsfree@0.1.1
+opencode plugin add opencode-handsfree@legacy
 ```
 
 Or add it to the `plugins` array of your **global** `opencode.jsonc` (usually `%USERPROFILE%\.config\opencode\opencode.jsonc` on Windows or `~/.config/opencode/opencode.jsonc` elsewhere):
@@ -100,7 +97,7 @@ npm run dev
 opencode-desktop --plugin-dir gui --plugin-hot
 ```
 
-The new plugin reads its source directly and reloads on save in dev builds or with `--plugin-hot`. For the legacy 2.5.x path, `npm run build` produces `dist/gui-experimental.cjs`; point `plugins` at the repository or use the 0.1.1 release. The repository's default npm export now targets `gui/plugin.toml` for 2.6+.
+The plugin reads its source directly and reloads on save in dev builds or with `--plugin-hot`. It needs no build step, and the package's `./gui-experimental` export points to `gui/plugin.toml` for Desktop 2.6.4+.
 
 ## Usage
 
@@ -120,7 +117,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 ### Composer pill
 
-- The plugin draws a floating voice control over the window, using the accent color from **Settings > Voice > Experimental > Appearance** (blue by default). It follows the available chat width when the side panel opens or closes, and can be dragged; its vertical offset is kept until restart.
+- The plugin draws a floating voice control above the composer inside the chat column, using the accent color from **Settings > Voice > Experimental > Appearance** (blue by default). It stays centered when the sidebar or side panel opens or closes, and can be dragged; its vertical offset is kept until restart.
 - Idle and armed states show a compact circular button; recording and voice states expand into a pill with the live waveform and a cancel button; processing shows the working animation and stop button; conversation listening shows the animated orb. The microphone is only shown when dictation has a provider configured and the chat's dictation switch is on.
 - While a reply is being read, the control switches to a stop-speaking pill that cuts the queued audio and the current playback.
 - In conversation mode the control switches to the conversation icon or orb; pressing the orb starts the loop.
@@ -141,7 +138,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 ### Conversation mode
 
 - It drives the microphone, the assistant turn and the playback as a single loop. While it is on, the input and output switches stay locked together.
-- While a reply is being read, a short sound such as a cough lowers cloud playback to 30% and restores full volume after about 700 ms of silence; sustained voice (about 600 ms voiced) stops playback and continues your turn. The plugin uses the host `Audio.SetVolume` method when available and temporarily pauses/resumes the active clip on host builds that do not expose it yet. Local OS speech (`SpeakAsync`) cannot be ducked, so barge-in still stops it.
+- While a reply is being read, a short sound such as a cough lowers cloud playback to 30% with the host `Audio.SetVolume` method and restores full volume after about 700 ms of silence; sustained voice (about 600 ms voiced) stops playback and continues your turn. Local OS speech (`SpeakAsync`) cannot be ducked, so barge-in still stops it.
 - A reply that becomes ready while you are already talking waits in memory and is read once you stop, so it never covers your voice.
 - While a reply plays, the floating control switches to its stop-speaking pill.
 - `Escape`, `/voice off`, or pressing the pill again stops the loop and leaves the mode ready to start over.
@@ -151,7 +148,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 The page keeps the input, output and conversation sections and also sets the defaults for the per-chat switches.
 
-Manual API keys are stored in the operating system keychain through the host `Secrets` service (2.6+) or Electron `safeStorage` (legacy 0.1.1) and are never written to `opencode.json` or the logs. On 2.6+ the keychain is fail-closed; settings and keys from the legacy plugin are not migrated, so re-enter them after upgrading.
+Manual API keys are stored in the operating system keychain through the host `Secrets` service and are never written to `opencode.json` or the logs. The keychain is fail-closed; settings and keys from the legacy 0.1.1 plugin are not migrated, so re-enter them after upgrading.
 
 ### Input
 
@@ -170,7 +167,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 ![Output settings](docs/screenshots/settings-output.png)
 
 - Engine: `Local` or `Cloud`.
-- Output device: available in the legacy 0.1.1 plugin only and pending upstream in OpenCode 2.6+ (the host Audio service has no output-device API yet); playback uses the system default output.
+- Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
 - Cloud: model, voice and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3.
 - Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster).
 - **Test** plays a short sample with the current output settings.
@@ -189,28 +186,25 @@ Manual API keys are stored in the operating system keychain through the host `Se
 ## Development
 
 ```powershell
-npm run dev         # launch Desktop 2.6+ with gui/ in hot-reload mode
-npm run typecheck   # legacy TS + Psychoscript checkJs + GUI syntax/locales checks
+npm run dev         # launch Desktop 2.6.4+ with gui/ in hot-reload mode
+npm run typecheck   # server TS + Psychoscript checkJs + GUI syntax/locales checks
 npm run check:gui   # syntax + locale parity + manifest checks for gui/
-npm run build       # legacy 2.5.x bundle -> dist/gui-experimental.cjs
-npm run watch       # rebuild legacy bundle on change
 ```
 
-The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edit its JavaScript/JSON/SVG files; saving hot-reloads the plugin in OpenCode Desktop 2.6+. There is no automated host test suite yet; pure helpers are kept free of host APIs so they can be tested directly. `npm run typecheck` includes `tsc --noEmit -p tsconfig.gui.json` with `checkJs` enabled against the 2.6.0 authoring declarations.
+The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edit its JavaScript/JSON/SVG files; saving hot-reloads the plugin in OpenCode Desktop 2.6.4+. There is no automated host test suite yet; pure helpers are kept free of host APIs so they can be tested directly. `npm run typecheck` includes `tsc --noEmit -p tsconfig.gui.json` with `checkJs` enabled against the 2.6.4 authoring declarations.
 
 ## Project structure
 
 - `src/index.ts`, `src/rpc.ts`: shared server half (plugin id and the credential RPC).
-- `gui/plugin.toml`, `gui/init.js`, `gui/app.js`: Psychoscript plugin for OpenCode Desktop 2.6+ (window half and app coordinator).
+- `gui/plugin.toml`, `gui/init.js`, `gui/app.js`: Psychoscript plugin for OpenCode Desktop 2.6.4+ (window half and app coordinator).
 - `gui/lib/`: pure helpers (`text`, `wav`, `base64`, `multipart`, `urls`, `settings`, `flags`, `status`, `runtime`).
 - `gui/services/`: keychain state, credentials, providers, models, transcription (local and cloud), speech (OS and cloud), delivery, dictation and conversation loop.
 - `gui/window/`: commands, header slot/popover, composer pills, replies queue and the settings page (editors, controls, view).
 - `gui/locales/`, `gui/icons/`: English/Spanish catalogs and the plugin's SVG icons.
-- `src/gui/`: legacy Electron/Solid GUI for OpenCode Desktop 2.5.x (`npm run build`).
 
 ## Security
 
-- OpenCode 2.6+ stores API keys in the OS keychain through the `Secrets` service (fail-closed) and requires the user to approve the declared capabilities before running the plugin. Legacy 0.1.1 uses Electron `safeStorage`/DPAPI.
+- OpenCode Desktop 2.6.4+ stores API keys in the OS keychain through the `Secrets` service (fail-closed) and requires the user to approve the declared capabilities before running the plugin.
 - Provider credentials are resolved on demand through the local server half's RPC, so the plugin never copies them into its own storage.
 - Cloud TTS bytes go straight from the HTTP response to `Audio.PlayBytesAsync`; the plugin never writes an intermediate playback file. Local OS speech uses `Audio.SpeakAsync` directly. The host player may stage bytes in its own internal temp media store on some platforms.
 - Local whisper.cpp runs through the host `Process` service; the OS shell writes the input WAV (and the transcript while the command runs) only to the plugin temp directory and removes it after each request. Local whisper is the only plugin-level temporary persistence; cloud transcription uploads bytes directly.
@@ -221,27 +215,27 @@ The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edi
 - Replies are queued per window and deduplicated across windows by the app-half contract, so a long answer does not overwrite itself. Starting a dictation cuts the queue and the current playback.
 - A reply that becomes ready while the microphone is recording is kept in memory, never on disk, and read once the recording stops: it never covers the user or lands in the transcription.
 - Reading is triggered by `session.text.ended` for each text block and ignores child (subagent) sessions (sessions with a `parentId`).
-- Text cleanup and chunking are shared logic with the legacy plugin: Markdown/URLs are cleaned, inline code is kept, code blocks are skipped, and sentences are chunked at about 600 characters.
+- Text cleanup and chunking live in `gui/lib/text.js`: Markdown/URLs are cleaned, inline code is kept, code blocks are skipped, and sentences are chunked at about 600 characters.
 - Dictation does not stop on a pause: press the shortcut or the microphone again to stop and transcribe. A silent capture is reported differently from "no voice detected".
 - In 2.6+, cloud output is played through the host player. If the provider answers with JSON or text instead of audio, the plugin reports a playable-audio error.
-- Conversation ducking applies to cloud speech only. Host builds without `Audio.SetVolume` pause and resume the active clip as a temporary fallback, while sustained voice still stops playback. The 2.6+ host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control (unlike the legacy 2.5.x recorder), so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
+- Conversation ducking applies to cloud speech only and uses the host `Audio.SetVolume` method; sustained voice still stops playback. The host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control, so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
 - Disable the whole plugin in **Settings > Extensions > Plugins**, or remove its entry from the config.
 - Logs: OpenCode Desktop plugin console and `~/.local/share/opencode/log/opencode.log`.
 
 ## Cloud contract
 
-The cloud path assumes the OpenAI `/audio/transcriptions` and `/audio/speech` contract. For a different format, change `transcribeCloud` in `gui/services/transcribe-cloud.js` and `speakCloud` in `gui/services/speech-cloud.js` for 2.6+, or their `src/gui/main/*` equivalents for legacy 2.5.x.
+The cloud path assumes the OpenAI `/audio/transcriptions` and `/audio/speech` contract. For a different format, change `transcribeCloud` in `gui/services/transcribe-cloud.js` and `speakCloud` in `gui/services/speech-cloud.js`.
 
 ## Limitations
 
 - The 2.6+ GUI plugin API is experimental and may change between releases.
-- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech needs the host `Audio.SetVolume` method (pending upstream host support); host builds without it use the temporary pause/resume fallback, and local OS voices (`SpeakAsync`) only support barge-in.
+- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+); local OS voices (`SpeakAsync`) only support barge-in.
 - The host `Audio.PlayBytesAsync` implementation stages bytes in its own temporary media file on macOS/Windows because Rune's player needs a file path; the plugin does not manage that file and has no API to stream the bytes without it.
 - Local whisper.cpp still needs a temporary input WAV because the CLI takes a file path and the host `Process` stdin is text-only; eliminating that file would require a host temp-file or binary-stdin API.
 - The host capture API returns one buffer per stop and caps a capture (120 s manual, 300 s conversation); the conversation loop restarts captures between turns.
 - Local whisper.cpp requires an OS shell (`powershell.exe` or `/bin/sh`) and `base64` on POSIX because Psychoscript has no direct temp-file write API. Only the Windows path has been tested.
-- Settings and API keys from legacy 0.1.1 are not migrated to the 2.6+ plugin; configure them again after upgrading.
-- The same npm package version cannot load its GUI on both desktop generations: `0.1.x` is the legacy Desktop 2.5.x line and `0.2.x` is the Desktop 2.6+ line. Desktop 2.5.x users must pin `opencode-handsfree@0.1.x` (or the `legacy` dist-tag once published).
+- Settings and API keys from legacy `0.1.1` are not migrated to the 2.6.4+ plugin; configure them again after upgrading.
+- The same npm package version cannot load its GUI on both desktop generations: `0.1.x` is the frozen legacy Desktop 2.5.x line on `legacy-2.5`, and `0.2.x` is the Desktop 2.6.4+ line on `main`. Desktop 2.5.x users must pin `opencode-handsfree@0.1.x` or use the `legacy` dist-tag.
 - Conversation mode on speakers can hear its own voice; use headphones to interrupt by speaking.
 - Local voices depend on the OS: SAPI/`System.Speech` on Windows, `say` on macOS, `espeak-ng`/`spd-say` on Linux. Only the Windows path has been tested.
 

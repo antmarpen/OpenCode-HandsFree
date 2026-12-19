@@ -11,7 +11,8 @@ const TICK_MS = 33;
 const WIDTH_FRAME_MS = 16;
 const ORB_SIZE = 64;
 const ORB_FRAME_MS = 24;
-const BASE_BOTTOM = 125;
+/** Extra lift above the composer slot's 8 pt bottom margin. */
+const BASE_LIFT = 4;
 const STATE_WIDTH = {
     idle: 44,
     armed: 44,
@@ -231,19 +232,17 @@ function registerFloatingControl(rt, deps) {
     });
 
     rt.ctx.AddSlot({
-        at: "window.overlay",
+        at: "composer.before",
         id: "floating-voice-control",
         render(view) {
             if (!rt.Composer.Active()) return null;
             const currentValue = current();
             if (!currentValue.session || !currentValue.info.visible) return null;
             const color = normalizeColor(rt.settings.get().controlColor);
-            const right = rt.Layout.RegionOpen() ? Math.max(0, rt.Layout.SideWidth()) : 0;
             const version = [
                 paint.Version(),
                 currentValue.info.state,
                 color,
-                right,
                 offset.x,
                 offset.y,
                 currentValue.session.id,
@@ -271,7 +270,7 @@ function registerFloatingControl(rt, deps) {
                         key: "hf-control-layer",
                         h: 44,
                         justify: "center",
-                        pin: { left: 0, right, bottom: Math.max(12, BASE_BOTTOM - offset.y) },
+                        pin: { left: 0, right: 0, bottom: Math.max(0, BASE_LIFT - offset.y) },
                     },
                     [
                         ui.row(
