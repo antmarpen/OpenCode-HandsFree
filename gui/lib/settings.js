@@ -1,7 +1,9 @@
-const { DEFAULT_CONTROL_COLOR, normalizeColor } = require("./control-color");
+const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
 
 const DEFAULT_SETTINGS = {
     controlColor: DEFAULT_CONTROL_COLOR,
+    controlInk: DEFAULT_CONTROL_INK,
+    controlTextColor: "#ffffff",
     inputEngine: "local",
     outputEngine: "local",
     autoSend: false,
@@ -72,6 +74,7 @@ function createSettings(Store) {
     function get() {
         const settings = merge(DEFAULT_SETTINGS, holder.Get());
         settings.controlColor = normalizeColor(settings.controlColor);
+        settings.controlInk = normalizeColor(settings.controlInk, DEFAULT_CONTROL_INK);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
         }

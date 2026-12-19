@@ -1,8 +1,8 @@
-const { normalizeColor, mixHex, withAlpha } = require("./control-color");
+const { DEFAULT_CONTROL_INK, normalizeColor, mixHex, withAlpha } = require("./control-color");
 
-function blob(color, spec) {
-    const light = mixHex(color, "#ffffff", spec.white);
-    const mid = mixHex(color, "#ffffff", Math.min(0.94, spec.white * 0.72));
+function blob(color, ink, spec) {
+    const light = mixHex(color, ink, spec.white);
+    const mid = mixHex(color, ink, Math.min(0.94, spec.white * 0.72));
     return {
         key: spec.key,
         left: spec.left,
@@ -26,8 +26,9 @@ function blob(color, spec) {
  * Two layers at different speeds let their soft blobs cross and merge without
  * re-rendering the control every frame.
  */
-function orbModel(accent) {
+function orbModel(accent, ink = DEFAULT_CONTROL_INK) {
     const color = normalizeColor(accent);
+    const highlight = normalizeColor(ink, DEFAULT_CONTROL_INK);
     return {
         color,
         layers: [
@@ -35,8 +36,8 @@ function orbModel(accent) {
                 key: "hf-orb-layer-a",
                 loop: "spin:14",
                 blobs: [
-                    blob(color, { key: "hf-orb-a1", left: -2, top: -2, size: 30, white: 0.32 }),
-                    blob(color, {
+                    blob(color, highlight, { key: "hf-orb-a1", left: -2, top: -2, size: 30, white: 0.32 }),
+                    blob(color, highlight, {
                         key: "hf-orb-a2",
                         left: 16,
                         top: 12,
@@ -44,16 +45,16 @@ function orbModel(accent) {
                         white: 0.56,
                         loop: "blink:4.8:0.62",
                     }),
-                    blob(color, { key: "hf-orb-a3", left: 4, top: 18, size: 24, white: 0.68 }),
+                    blob(color, highlight, { key: "hf-orb-a3", left: 4, top: 18, size: 24, white: 0.68 }),
                 ],
             },
             {
                 key: "hf-orb-layer-b",
                 loop: "spin:9",
                 blobs: [
-                    blob(color, { key: "hf-orb-b1", left: 14, top: -2, size: 30, white: 0.44 }),
-                    blob(color, { key: "hf-orb-b2", left: -1, top: 14, size: 26, white: 0.62 }),
-                    blob(color, {
+                    blob(color, highlight, { key: "hf-orb-b1", left: 14, top: -2, size: 30, white: 0.44 }),
+                    blob(color, highlight, { key: "hf-orb-b2", left: -1, top: 14, size: 26, white: 0.62 }),
+                    blob(color, highlight, {
                         key: "hf-orb-b3",
                         left: 18,
                         top: 20,

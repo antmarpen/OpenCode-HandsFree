@@ -1,4 +1,5 @@
-const DEFAULT_CONTROL_COLOR = "#405aff";
+const DEFAULT_CONTROL_COLOR = /** @type {HexColor} */ ("#405aff");
+const DEFAULT_CONTROL_INK = /** @type {HexColor} */ ("#ffffff");
 
 const COLOR_PRESETS = [
     { label: "settings.color.blue", value: "#405aff" },
@@ -9,9 +10,14 @@ const COLOR_PRESETS = [
     { label: "settings.color.rose", value: "#b53360" },
 ];
 
+const INK_PRESETS = [
+    { label: "settings.color.white", value: "#ffffff" },
+    { label: "settings.color.black", value: "#111111" },
+];
+
 /** @returns {HexColor} */
-function normalizeColor(value) {
-    if (typeof value !== "string") return DEFAULT_CONTROL_COLOR;
+function normalizeColor(value, fallback = /** @type {HexColor} */ ("#405aff")) {
+    if (typeof value !== "string") return fallback;
     const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
     if (match) return /** @type {HexColor} */ (`#${match[1].toLowerCase()}`);
     const short = /^#?([0-9a-f]{3})$/i.exec(value.trim());
@@ -20,7 +26,7 @@ function normalizeColor(value) {
             `#${short[1].split("").map((digit) => digit + digit).join("").toLowerCase()}`
         );
     }
-    return DEFAULT_CONTROL_COLOR;
+    return fallback;
 }
 
 /** @returns {HexColor} */
@@ -42,4 +48,12 @@ function withAlpha(hex, alpha) {
     return `${color}${value.toString(16).padStart(2, "0")}`;
 }
 
-module.exports = { DEFAULT_CONTROL_COLOR, COLOR_PRESETS, normalizeColor, mixHex, withAlpha };
+module.exports = {
+    DEFAULT_CONTROL_COLOR,
+    DEFAULT_CONTROL_INK,
+    COLOR_PRESETS,
+    INK_PRESETS,
+    normalizeColor,
+    mixHex,
+    withAlpha,
+};

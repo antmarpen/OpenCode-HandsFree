@@ -1,10 +1,10 @@
 const ui = require("@opencode/ui");
+const { normalizeColor } = require("../lib/control-color");
 const { renderOrb } = require("./control-orb");
 
-const WHITE = "#ffffff";
 const WAVE_BARS = 32;
 
-function waveNode(heights, key) {
+function waveNode(heights, key, ink) {
     const bars = [];
     for (let index = 0; index < WAVE_BARS; index++) {
         bars.push(
@@ -13,7 +13,7 @@ function waveNode(heights, key) {
                 w: 3,
                 h: Array.isArray(heights) ? heights[index] || 2 : 2,
                 radius: 1.5,
-                fill: WHITE,
+                fill: ink,
             })
         );
     }
@@ -42,7 +42,7 @@ function processingHeights(seconds) {
     });
 }
 
-function processingNode(seconds) {
+function processingNode(seconds, ink) {
     const heights = processingHeights(seconds);
     const bars = heights.map((height, index) =>
         ui.box({
@@ -50,7 +50,7 @@ function processingNode(seconds) {
             w: 4,
             h: height,
             radius: 2,
-            fill: WHITE,
+            fill: ink,
         })
     );
     return ui.box(
@@ -65,32 +65,33 @@ function processingNode(seconds) {
     );
 }
 
-function pressBox(rt, actions, opts) {
+function pressBox(rt, actions, opts, interactive) {
     const label = rt.I18n.T(opts.labelKey);
-    return ui.box(
-        {
-            key: opts.key,
-            w: opts.w || 44,
-            h: 44,
-            center: true,
-            role: "button",
-            focusable: true,
-            label,
-            help: label,
-            cursor: "pointer",
-            offset: opts.offset,
-            enter: "fade scale",
-            exit: "fade scale",
-            onPress: opts.onPress,
-            onDrag: actions.drag,
-        },
-        opts.children
-    );
+    /** @type {UiBoxProps} */
+    const props = {
+        key: opts.key,
+        w: opts.w || 44,
+        h: 44,
+        center: true,
+        offset: opts.offset,
+        enter: "fade scale",
+        exit: "fade scale",
+    };
+    if (interactive) {
+        props.role = "button";
+        props.focusable = true;
+        props.label = label;
+        props.help = label;
+        props.cursor = "pointer";
+        props.onPress = opts.onPress;
+        props.onDrag = actions.drag;
+    }
+    return ui.box(props, opts.children);
 }
 
 /**
  * Renders one visual state of the floating voice control. All visible ink is
- * native ui nodes; colors derive from the user's selected control color.
+ * native ui nodes; colors derive from the selected primary and secondary colors.
  */
 function renderControl(rt, deps) {
     const {
@@ -105,6 +106,8 @@ function renderControl(rt, deps) {
         reducedMotion,
         orbSurface,
     } = deps;
+    const ink = normalizeColor(deps.ink, "#ffffff");
+    const interactive = deps.interactive !== false;
     const state = info.state;
     const animationSeconds = reducedMotion ? 0 : (clock || 0);
     const title = {
@@ -114,7 +117,7 @@ function renderControl(rt, deps) {
         voice: rt.I18n.T("pill.conversation"),
         recording: rt.I18n.T("pill.recording"),
         processing: rt.I18n.T("pill.working"),
-        playing: rt.I18n.T("command.stopSpeaking"),
+        playing: rt.I18n.T("pill.stopSpeaking"),
     }[state];
 
     const root = (extra, children) =>
@@ -128,7 +131,7 @@ function renderControl(rt, deps) {
                 align: "center",
                 gap: 0,
                 clip: 22,
-                onDrag: actions.drag,
+                onDrag: interactive ? actions.drag : undefined,
                 ...extra,
                 w: typeof width === "number" ? width : extra.w,
             },
@@ -137,19 +140,17 @@ function renderControl(rt, deps) {
 
     if (state === "idle" || state === "armed") {
         const icon = state === "armed" ? "conversation" : "microphone";
-        return root(
-            {
-                w: 44,
-                center: true,
-                role: "button",
-                focusable: true,
-                label: title,
-                help: title,
-                cursor: "grab",
-                onPress: actions.primary,
-            },
-            [ui.icon(icon, { size: 22, color: WHITE })]
-        );
+        /** @type {UiBoxProps} */
+        const props = { w: 44, center: true };
+        if (interactive) {
+            props.role = "button";
+            props.focusable = true;
+            props.label = title;
+            props.help = title;
+            props.cursor = "grab";
+            props.onPress = actions.primary;
+        }
+        return root(props, [ui.icon(icon, { size: 22, color: ink })]);
     }
 
     if (state === "listening") {
@@ -165,8 +166,8 @@ function renderControl(rt, deps) {
                       fit: "cover",
                   }),
               ]
-            : renderOrb(color, 44, reducedMotion);
-        if (hovered) {
+            : renderOrb(color, ink, 44, reducedMotion);
+        if (interactive && hovered) {
             children.push(
                 ui.box(
                     {
@@ -183,30 +184,32 @@ function renderControl(rt, deps) {
                     [
                         ui.box(
                             { key: "hf-hover-cross", enter: "scale spring:0.25", exit: "scale" },
-                            [ui.icon("voice-cancel", { size: 20, color: WHITE })]
+                            [ui.icon("voice-cancel", { size: 20, color: ink })]
                         ),
                     ]
                 )
             );
         }
-        children.push(
-            ui.box({
-                key: "hf-orb-hit",
-                pin: { left: 0, top: 0 },
-                w: 44,
-                h: 44,
-                radius: 22,
-                fill: "#00000000",
-                role: "button",
-                focusable: true,
-                label: title,
-                help: title,
-                cursor: "grab",
-                onPress: actions.primary,
-                onDrag: actions.drag,
-                onHover: onHover,
-            })
-        );
+        if (interactive) {
+            children.push(
+                ui.box({
+                    key: "hf-orb-hit",
+                    pin: { left: 0, top: 0 },
+                    w: 44,
+                    h: 44,
+                    radius: 22,
+                    fill: "#00000000",
+                    role: "button",
+                    focusable: true,
+                    label: title,
+                    help: title,
+                    cursor: "grab",
+                    onPress: actions.primary,
+                    onDrag: actions.drag,
+                    onHover: onHover,
+                })
+            );
+        }
         return root({ w: 44, justify: "center" }, [
             ui.box(
                 {
@@ -217,7 +220,7 @@ function renderControl(rt, deps) {
                     clip: 22,
                     fill: color,
                     center: true,
-                    onDrag: actions.drag,
+                    onDrag: interactive ? actions.drag : undefined,
                 },
                 children
             ),
@@ -226,61 +229,91 @@ function renderControl(rt, deps) {
 
     if (state === "recording") {
         return root({ w: 252 }, [
-            pressBox(rt, actions, {
-                key: "hf-main",
-                labelKey: "pill.dictate",
-                onPress: actions.primary,
-                children: [ui.icon("microphone", { size: 22, color: WHITE })],
-            }),
-            waveNode(heights, "hf-wave"),
-            pressBox(rt, actions, {
-                key: "hf-end",
-                labelKey: "command.cancel",
-                onPress: actions.cancel,
-                children: [ui.icon("voice-cancel", { size: 19, color: WHITE })],
-            }),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-main",
+                    labelKey: "pill.dictate",
+                    onPress: actions.primary,
+                    children: [ui.icon("microphone", { size: 22, color: ink })],
+                },
+                interactive
+            ),
+            waveNode(heights, "hf-wave", ink),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-end",
+                    labelKey: "command.cancel",
+                    onPress: actions.cancel,
+                    children: [ui.icon("voice-cancel", { size: 19, color: ink })],
+                },
+                interactive
+            ),
         ]);
     }
 
     if (state === "voice") {
         return root({ w: 226, pl: 12 }, [
-            waveNode(heights, "hf-wave"),
-            pressBox(rt, actions, {
-                key: "hf-end",
-                labelKey: "command.cancel",
-                onPress: actions.cancel,
-                children: [ui.icon("voice-cancel", { size: 19, color: WHITE })],
-            }),
+            waveNode(heights, "hf-wave", ink),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-end",
+                    labelKey: "command.cancel",
+                    onPress: actions.cancel,
+                    children: [ui.icon("voice-cancel", { size: 19, color: ink })],
+                },
+                interactive
+            ),
         ]);
     }
 
     if (state === "processing") {
         return root({ w: 94, justify: "between" }, [
-            processingNode(animationSeconds),
-            pressBox(rt, actions, {
-                key: "hf-end",
-                labelKey: "command.stop",
-                onPress: actions.cancel,
-                children: [ui.icon("voice-stop", { size: 19, color: WHITE })],
-            }),
+            processingNode(animationSeconds, ink),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-end",
+                    labelKey: "command.stop",
+                    onPress: actions.cancel,
+                    children: [ui.icon("voice-stop", { size: 19, color: ink })],
+                },
+                interactive
+            ),
         ]);
     }
 
     if (state === "playing") {
         return root({ w: 88, justify: "between" }, [
-            pressBox(rt, actions, {
-                key: "hf-main",
-                labelKey: "command.stopSpeaking",
-                offset: { x: 2.7, y: 0 },
-                onPress: actions.stop,
-                children: [ui.icon("read-aloud", { size: 22, color: WHITE })],
-            }),
-            pressBox(rt, actions, {
-                key: "hf-end",
-                labelKey: "command.stopSpeaking",
-                onPress: actions.stop,
-                children: [ui.icon("voice-stop", { size: 19, color: WHITE })],
-            }),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-main",
+                    labelKey: "command.stopSpeaking",
+                    offset: { x: 2.7, y: 0 },
+                    onPress: actions.stop,
+                    children: [ui.icon("read-aloud", { size: 22, color: ink })],
+                },
+                interactive
+            ),
+            pressBox(
+                rt,
+                actions,
+                {
+                    key: "hf-end",
+                    labelKey: "command.stopSpeaking",
+                    onPress: actions.stop,
+                    children: [ui.icon("voice-stop", { size: 19, color: ink })],
+                },
+                interactive
+            ),
         ]);
     }
 

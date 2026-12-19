@@ -1,7 +1,8 @@
 const ui = require("@opencode/ui");
 const controls = require("./settings-controls");
+const { renderControlPreview } = require("./control-preview");
 const { formatOptions, normalizeFormat } = require("../lib/speech-options");
-const { COLOR_PRESETS, normalizeColor } = require("../lib/control-color");
+const { COLOR_PRESETS, INK_PRESETS, normalizeColor } = require("../lib/control-color");
 
 /** @type {UiTextProps} */
 const HINT = {
@@ -545,6 +546,16 @@ function createSettingsView(rt, deps) {
                 label: rt.I18n.T("settings.color.custom"),
             });
         }
+        const inkOptions = INK_PRESETS.map((preset) => ({
+            value: preset.value,
+            label: rt.I18n.T(preset.label),
+        }));
+        if (!INK_PRESETS.some((preset) => preset.value === s.controlInk)) {
+            inkOptions.push({
+                value: s.controlInk,
+                label: rt.I18n.T("settings.color.custom"),
+            });
+        }
         const appearanceRows = [
             controls.selectRow(rt, {
                 id: "voice-control-color",
@@ -568,6 +579,38 @@ function createSettingsView(rt, deps) {
                 color: s.controlColor,
                 placeholder: "#405aff",
             }),
+            controls.selectRow(rt, {
+                id: "voice-control-ink",
+                title: rt.I18n.T("settings.controlInk"),
+                description: rt.I18n.T("settings.controlInk.description"),
+                value: s.controlInk,
+                options: inkOptions,
+                onChange: (value) => {
+                    const ink = normalizeColor(value, "#ffffff");
+                    updateSettings((draft) => {
+                        draft.controlInk = ink;
+                    });
+                    if (editors.controlInk.Text() !== ink) editors.controlInk.SetText(ink);
+                },
+            }),
+            controls.colorRow(rt, {
+                id: "voice-control-ink-custom",
+                title: rt.I18n.T("settings.controlInkCustom"),
+                description: rt.I18n.T("settings.controlInkCustom.description"),
+                editor: editors.controlInk,
+                color: s.controlInk,
+                placeholder: "#ffffff",
+            }),
+            ui.col(
+                {
+                    key: "voice-control-preview",
+                    w: "full",
+                    align: "center",
+                    px: 16,
+                    py: 12,
+                },
+                [renderControlPreview(rt, { color: s.controlColor, ink: s.controlInk })]
+            ),
         ];
         const appearanceSections = [
             ui.settingsList(

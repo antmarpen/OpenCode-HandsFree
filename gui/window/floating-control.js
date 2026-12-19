@@ -1,6 +1,6 @@
 const ui = require("@opencode/ui");
 const { readFlags } = require("../lib/flags");
-const { normalizeColor } = require("../lib/control-color");
+const { DEFAULT_CONTROL_INK, normalizeColor } = require("../lib/control-color");
 const { resolveControlState } = require("../lib/control-state");
 const { rmsToLevel } = require("../lib/meter");
 const { createWaveTracker } = require("../lib/wave");
@@ -207,15 +207,16 @@ function registerFloatingControl(rt, deps) {
             orbRenderedKey = "";
         }
         const color = normalizeColor(rt.settings.get().controlColor);
+        const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
         const reduced = rt.App.ReducedMotion();
-        const key = reduced ? `${color}|still` : color;
+        const key = reduced ? `${color}|${ink}|still` : color;
         if (reduced) {
             if (key === orbRenderedKey) return;
-            renderOrb(orbPixels, ORB_SIZE, 0.9, color);
+            renderOrb(orbPixels, ORB_SIZE, 0.9, color, ink);
             orbRenderedKey = key;
         } else {
             orbClock += dt;
-            renderOrb(orbPixels, ORB_SIZE, 0.9 + orbClock, color);
+            renderOrb(orbPixels, ORB_SIZE, 0.9 + orbClock, color, ink);
         }
         rt.Images.UpdateRgba(orbSurface, orbPixels, ORB_SIZE, ORB_SIZE);
     }, ORB_FRAME_MS);
@@ -239,10 +240,12 @@ function registerFloatingControl(rt, deps) {
             const currentValue = current();
             if (!currentValue.session || !currentValue.info.visible) return null;
             const color = normalizeColor(rt.settings.get().controlColor);
+            const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
             const version = [
                 paint.Version(),
                 currentValue.info.state,
                 color,
+                ink,
                 offset.x,
                 offset.y,
                 currentValue.session.id,
@@ -255,6 +258,7 @@ function registerFloatingControl(rt, deps) {
                 const node = renderControl(rt, {
                     info: currentValue.info,
                     color,
+                    ink,
                     seconds: clock,
                     heights: wave.heights(clock),
                     width: displayWidth,
