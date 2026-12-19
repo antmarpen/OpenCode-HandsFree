@@ -1,6 +1,6 @@
 {
   "name": "opencode-handsfree",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Hands-free voice for OpenCode Desktop: speech-to-text dictation, spoken replies and a conversation loop.",
   "keywords": [
     "opencode",
