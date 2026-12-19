@@ -1,6 +1,6 @@
 id = "opencode-handsfree"
 name = "OpenCode HandsFree"
-version = "0.2.2"
+version = "0.3.0"
 contract = "1.22"
 description = "Hands-free voice for OpenCode Desktop: speech-to-text dictation, spoken replies and a conversation loop"
 entry = "init.js"
