@@ -1,4 +1,6 @@
-const { readFlags, sessionKey } = require("../lib/flags");
+const { readFlags } = require("../lib/flags");
+const { resolveTarget, targetKey } = require("../lib/target");
+const { createDraftHandoff } = require("../lib/draft-handoff");
 const { rmsToLevel } = require("../lib/meter");
 
 /** How often the driver reads the microphone level. */
@@ -23,12 +25,14 @@ const TURN_VOICE_MS = 600;
  */
 function createConversation(rt, deps) {
     const { dictation, speech, status, stopSpeaking } = deps;
+    const handoff = deps.handoff || createDraftHandoff();
 
     let phaseValue = "idle";
     let runningValue = false;
     const engaged = new Set();
     let runOwner;
     let owner;
+    let draftTurnPending = false;
     let heard = false;
     let lastVoice = 0;
     let voiceStartAt = 0;
@@ -55,20 +59,25 @@ function createConversation(rt, deps) {
         rt.refresh();
     }
 
-    const routed = () => rt.Sessions.Routed();
+    const currentTarget = () => resolveTarget(rt);
     const modeOn = () => {
-        const session = routed();
-        return Boolean(session && readFlags(rt, session).conversation);
+        const target = currentTarget();
+        return Boolean(target && readFlags(rt, target).conversation);
     };
     const ready = () => status.inputReady() && status.outputReady();
     const armed = () => modeOn() && ready() && !runningValue;
     const talking = () => heard && turnVoiceMs >= TURN_VOICE_MS;
     const speakingNow = () =>
-        runningValue && heard && lastVoice > 0 && rt.System.Now() - lastVoice < 350;
+        runningValue &&
+        heard &&
+        lastVoice > 0 &&
+        rt.System.Now() - lastVoice < rt.settings.get().conversation.silenceMs;
 
     function listen() {
-        const session = routed();
-        if (!session || !runningValue || suspended || sessionKey(session) !== runOwner) return;
+        const target = currentTarget();
+        if (!target || !runningValue || suspended) return;
+        const key = targetKey(target);
+        if (key !== runOwner) return;
         if (opening || closing || dictation.recording()) return;
         if (rt.System.Now() < nextListenAt) return;
 
@@ -76,10 +85,10 @@ function createConversation(rt, deps) {
         void dictation.listen().then((started) => {
             opening = false;
             if (started) {
-                owner = sessionKey(session);
+                owner = key;
                 smoothedLevel = 0;
                 nextListenAt = 0;
-            } else if (runningValue && !suspended && sessionKey(session) === runOwner) {
+            } else if (runningValue && !suspended && key === runOwner) {
                 nextListenAt = rt.System.Now() + 3000;
             }
         });
@@ -113,12 +122,14 @@ function createConversation(rt, deps) {
             return;
         }
 
+        const target = currentTarget();
+        if (target && target.draft) draftTurnPending = true;
         setPhase("transcribing");
         closing = true;
         const trim = voiceStart ? { startAt: voiceStart, endAt: voiceLast } : null;
         void dictation.stopTurn(trim, () => {
             closing = false;
-            listen();
+            if (!draftTurnPending) listen();
         });
     }
 
@@ -127,6 +138,7 @@ function createConversation(rt, deps) {
             dictation.cancel();
             setRunning(false);
         }
+        draftTurnPending = false;
         clearTurn();
         setPhase("idle");
     }
@@ -137,16 +149,25 @@ function createConversation(rt, deps) {
             stopSpeaking();
             setRunning(false);
         }
+        draftTurnPending = false;
+        handoff.clear();
         clearTurn();
         setPhase("idle");
     }
 
     function start() {
-        const session = routed();
-        if (!session || !modeOn() || !ready() || runningValue) return;
+        const target = currentTarget();
+        if (!target || !modeOn() || !ready()) return;
+        const key = targetKey(target);
+        // A click can arrive before the next driver tick notices navigation. Do not let
+        // the previous chat's running state swallow an explicit start in this target.
+        if (runningValue && runOwner !== key) pause();
+        if (runningValue) return;
         stopSpeaking();
-        engaged.add(sessionKey(session));
-        runOwner = sessionKey(session);
+        runOwner = key;
+        engaged.add(runOwner);
+        draftTurnPending = false;
+        handoff.clear();
         clearTurn();
         nextListenAt = 0;
         setRunning(true);
@@ -155,22 +176,32 @@ function createConversation(rt, deps) {
     }
 
     function stop() {
-        const current = routed();
-        const key = current ? sessionKey(current) : runOwner;
+        const current = currentTarget();
+        const key = current ? targetKey(current) : runOwner;
         if (key) engaged.delete(key);
         if (runOwner === key) runOwner = undefined;
         halt();
     }
 
     function tick() {
-        const session = routed();
-        if (!session) {
+        const target = currentTarget();
+        if (!target) {
             pause();
             return;
         }
-        const key = sessionKey(session);
+        const key = targetKey(target);
 
-        if (!readFlags(rt, session).conversation) {
+        // Continue listening only in the session created for this first turn.
+        if (runningValue && draftTurnPending && handoff.take(target.id)) {
+            engaged.delete(runOwner);
+            engaged.add(key);
+            runOwner = key;
+            owner = undefined;
+            draftTurnPending = false;
+            closing = false;
+        }
+
+        if (!readFlags(rt, target).conversation) {
             engaged.delete(key);
             if (runOwner === key) {
                 runOwner = undefined;
@@ -220,6 +251,19 @@ function createConversation(rt, deps) {
         if (suspended) {
             setPhase("suspended");
             return;
+        }
+
+        if (draftTurnPending) {
+            if (handoff.pending()) {
+                setPhase(dictation.working() ? "transcribing" : "listening");
+                return;
+            }
+            if (!dictation.working() && !closing && !dictation.recording()) {
+                draftTurnPending = false;
+            } else {
+                setPhase("transcribing");
+                return;
+            }
         }
 
         if (!dictation.recording()) {
@@ -337,6 +381,16 @@ function createConversation(rt, deps) {
     return {
         armed,
         running: () => runningValue,
+        runningFor(target) {
+            const resolved = target || currentTarget();
+            return Boolean(
+                resolved &&
+                runningValue &&
+                !suspended &&
+                runOwner === targetKey(resolved) &&
+                (dictation.recording() || dictation.working())
+            );
+        },
         talking,
         speakingNow,
         phase: () => phaseValue,

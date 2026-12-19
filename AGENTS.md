@@ -18,6 +18,14 @@
 
 The legacy Electron/Solid GUI for OpenCode Desktop 2.5.x is not part of `main`. It is frozen at `0.1.1` on the `legacy-2.5` branch and published under the `legacy` npm dist-tag. Do not reintroduce legacy code or build tooling here.
 
+## Branching and releases
+
+- `main` is protected production. It only receives merges from a tested `release/<version>` branch through a pull request, followed by a `v<version>` tag, GitHub release notes and npm publication.
+- `release/<version>` (for example `release/0.2.2`) accumulates the changes for one version.
+- Feature, fix and chore branches (`feature/...`, `fix/...`, `chore/...`) start from the active `release/<version>` branch and open their pull request against that release branch, never directly against `main`.
+- When the release branch is ready, update the version and changelog there, open a pull request to `main`, and merge it after checks pass. Tag on `main`, publish to npm and let the release notes workflow create the GitHub release.
+- Never commit directly to `main`; only release metadata or conflict resolution may be committed to the release branch outside a focused pull request.
+
 ## Commands
 
 ```powershell

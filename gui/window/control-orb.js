@@ -2,8 +2,8 @@ const ui = require("@opencode/ui");
 const { orbModel } = require("../lib/orb-model");
 
 /** Native liquid-light layers clipped inside the 44 px circle. */
-function renderOrb(color, size = 44, reducedMotion = false) {
-    const model = orbModel(color);
+function renderOrb(color, ink, size = 44, reducedMotion = false) {
+    const model = orbModel(color, ink);
     return model.layers.map((layer) =>
         ui.box(
             {

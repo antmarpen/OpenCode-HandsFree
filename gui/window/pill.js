@@ -1,4 +1,5 @@
 const { readFlags } = require("../lib/flags");
+const { resolveTarget, sessionTarget } = require("../lib/target");
 const { createMeter } = require("../lib/meter");
 
 /**
@@ -24,9 +25,15 @@ function registerPill(rt, deps) {
         show: (props) => {
             if (!status.inputReady()) return null;
             const routed = rt.Sessions.Routed();
-            const session = routed?.id === props.sessionId ? routed : rt.Sessions.Get(props.sessionId);
-            if (!session) return null;
-            if (!readFlags(rt, session).input) return null;
+            const session =
+                routed?.id === props?.sessionId
+                    ? routed
+                    : props?.sessionId
+                      ? rt.Sessions.Get(props.sessionId)
+                      : null;
+            const target = session ? sessionTarget(session) : resolveTarget(rt);
+            if (!target) return null;
+            if (!readFlags(rt, target).input) return null;
 
             const recording = dictation.recording();
             const working = dictation.working();

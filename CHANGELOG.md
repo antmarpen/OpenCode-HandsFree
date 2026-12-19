@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-19
+
+### Added
+
+- Secondary control color setting and a live recording-pill preview in Settings > Experimental > Appearance, so icons, waveform, orb highlights and processing bars stay legible on light primary colors.
+- New chats support voice input, review insertion, auto-send and conversation mode using the new-chat settings defaults. Auto-send creates the session and closes the original empty draft once the new tab opens; conversation mode continues in the created session.
+
+### Fixed
+
+- Floating control icons, waveform, processing bars, hover cancel control and conversation orb highlights now use the configured secondary color instead of hardcoded white.
+- Opening a new chat while another chat is listening leaves the new chat ready to start, and each draft keeps its own listening state even in the same project.
+- Floating control waveforms and dragging stay smooth in new chats, with shared placement above the composer and coalesced repaints.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed
@@ -79,7 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Voice page.
 - Experimental conversation mode with silence-based turn closing and barge-in.
 
-[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.0...v0.1.1

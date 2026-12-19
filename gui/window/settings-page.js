@@ -2,6 +2,7 @@ const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
 const { validSilence } = require("../lib/settings");
 
+
 function registerSettingsPage(rt, deps) {
     const { secretState, providers, status, speech, models } = deps;
     const initial = rt.settings.get();
@@ -23,7 +24,9 @@ function registerSettingsPage(rt, deps) {
         colorPad2: rt.ctx.CreateEditor(""),
         colorPad3: rt.ctx.CreateEditor(""),
         colorPad4: rt.ctx.CreateEditor(""),
+        colorPad5: rt.ctx.CreateEditor(""),
         controlColor: rt.ctx.CreateEditor(initial.controlColor),
+        controlInk: rt.ctx.CreateEditor(initial.controlInk),
     };
 
     const state = {
@@ -111,35 +114,39 @@ function registerSettingsPage(rt, deps) {
     });
     silence.Submitted.Connect(commitSilence);
 
-    const colorEditor = editors.controlColor;
-    const resetColor = () => {
-        const saved = rt.settings.get().controlColor;
-        if (colorEditor.Text() !== saved) colorEditor.SetText(saved);
-    };
-    const commitColor = () => {
-        const normalized = normalizeColor(colorEditor.Text());
-        if (normalized !== rt.settings.get().controlColor) {
-            updateSettings((draft) => {
-                draft.controlColor = normalized;
-            });
-        }
-        resetColor();
-    };
-    colorEditor.Changed.Connect((text) => {
-        const raw = String(text || "").trim();
-        if (!/^#?[0-9a-f]{6}$/i.test(raw)) return;
-        const normalized = normalizeColor(raw);
-        if (normalized !== rt.settings.get().controlColor) {
-            updateSettings((draft) => {
-                draft.controlColor = normalized;
-            });
-        }
-    });
-    resetColor();
-    colorEditor.FocusChanged.Connect((focused) => {
-        if (!focused) commitColor();
-    });
-    colorEditor.Submitted.Connect(commitColor);
+    function bindColor(editor, field) {
+        const fallback = rt.settings.defaults[field];
+        const reset = () => {
+            const saved = rt.settings.get()[field];
+            if (editor.Text() !== saved) editor.SetText(saved);
+        };
+        const commit = () => {
+            const normalized = normalizeColor(editor.Text(), fallback);
+            if (normalized !== rt.settings.get()[field]) {
+                updateSettings((draft) => {
+                    draft[field] = normalized;
+                });
+            }
+            reset();
+        };
+        editor.Changed.Connect((text) => {
+            const raw = String(text || "").trim();
+            if (!/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw)) return;
+            const normalized = normalizeColor(raw, fallback);
+            if (normalized !== rt.settings.get()[field]) {
+                updateSettings((draft) => {
+                    draft[field] = normalized;
+                });
+            }
+        });
+        reset();
+        editor.FocusChanged.Connect((focused) => {
+            if (!focused) commit();
+        });
+        editor.Submitted.Connect(commit);
+    }
+    bindColor(editors.controlColor, "controlColor");
+    bindColor(editors.controlInk, "controlInk");
 
     async function loadModels(slot) {
         if (state.loadingModels[slot]) return null;

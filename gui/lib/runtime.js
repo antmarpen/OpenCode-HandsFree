@@ -1,4 +1,5 @@
 const { clone, createSettings } = require("./settings");
+const { activeDraftId } = require("./target");
 
 const REMEMBERED = 400;
 
@@ -11,6 +12,16 @@ function createRuntime(ctx) {
     const I18n = service("I18n");
     const Store = service("Store");
     const Toast = service("Toast");
+    const App = service("App");
+    let route = null;
+    try {
+        if (App && typeof App.Route === "function") route = App.Route();
+    } catch {}
+    if (App && App.RouteChanged) {
+        App.RouteChanged.Connect((next) => {
+            route = next || null;
+        });
+    }
     const Constants = {
         ctx,
         Disposing: ctx.Disposing,
@@ -30,8 +41,9 @@ function createRuntime(ctx) {
         Dialog: service("Dialog"),
         Layout: service("Layout"),
         Commands: service("Commands"),
+        Tabs: service("Tabs"),
         Theme: service("Theme"),
-        App: service("App"),
+        App,
         System: service("System"),
         Audio: service("Audio"),
         Secrets: service("Secrets"),
@@ -44,6 +56,15 @@ function createRuntime(ctx) {
     const stopTick = Store.Value("stopTick", 0);
     const changed = ctx.CreateSignal();
     const refresh = () => changed.Fire();
+    // Two drafts in the same folder can have identical routes. Read the tab list
+    // on navigation, never on every animation frame.
+    let draftId = activeDraftId(Constants);
+    Constants.Tabs.Changed.Connect(() => {
+        const next = activeDraftId(Constants);
+        if (next === draftId) return;
+        draftId = next;
+        refresh();
+    });
 
     const coordinator = Constants.Contracts.Use("opencode-handsfree");
     const seen = new Set();
@@ -79,6 +100,15 @@ function createRuntime(ctx) {
 
     return {
         ...Constants,
+        currentDraftId: () => draftId,
+        currentRoute: () => {
+            if (route) return route;
+            try {
+                return App && typeof App.Route === "function" ? App.Route() : null;
+            } catch {
+                return null;
+            }
+        },
         settings,
         voice,
         stopTick,

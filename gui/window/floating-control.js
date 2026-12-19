@@ -1,18 +1,16 @@
 const ui = require("@opencode/ui");
 const { readFlags } = require("../lib/flags");
-const { normalizeColor } = require("../lib/control-color");
+const { draftTarget, resolveTarget, targetKey } = require("../lib/target");
+const { DEFAULT_CONTROL_INK, normalizeColor } = require("../lib/control-color");
 const { resolveControlState } = require("../lib/control-state");
 const { rmsToLevel } = require("../lib/meter");
 const { createWaveTracker } = require("../lib/wave");
 const { createOrbPixels, renderOrb } = require("../lib/orb-render");
 const { renderControl, WAVE_BARS } = require("./control-pill");
 
-const TICK_MS = 33;
-const WIDTH_FRAME_MS = 16;
+const TICK_MS = 16;
 const ORB_SIZE = 64;
 const ORB_FRAME_MS = 24;
-/** Extra lift above the composer slot's 8 pt bottom margin. */
-const BASE_LIFT = 4;
 const STATE_WIDTH = {
     idle: 44,
     armed: 44,
@@ -47,34 +45,44 @@ function registerFloatingControl(rt, deps) {
     let orbRenderedKey = "";
     let displayWidth = STATE_WIDTH.idle;
     let widthVelocity = 0;
-    let widthLast = rt.System.Now();
-    const offset = { x: 0, y: 0 };
+    const offsets = { draft: { x: 0, y: 0 }, session: { x: 0, y: 0 } };
+    let activeOffset = offsets.session;
     let dragOrigin = null;
     let moved = false;
+    let cachedState = null;
 
-    function current() {
-        const session = rt.Sessions.Routed();
-        if (!session) {
-            return { session: null, info: { visible: false, state: "hidden" } };
+    function current(props) {
+        let target = resolveTarget(rt);
+        // Desktop can render the new composer before delivering RouteChanged.
+        if (props?.draft && !target?.draft) target = draftTarget(props, props.directory);
+        if (props?.draft === false && (target?.draft || (props.sessionId && props.sessionId !== target?.id))) {
+            target = null;
         }
-        const flags = readFlags(rt, session);
+        if (!target) {
+            return { target: null, info: { visible: false, state: "hidden" } };
+        }
+        const flags = readFlags(rt, target);
+        const runningHere = conversation.runningFor(target);
+        const captureHere = runningHere || !conversation.running();
         const info = resolveControlState({
             flags,
             inputReady: status.inputReady(),
             outputReady: status.outputReady(),
-            recording: dictation.recording(),
-            working: dictation.working(),
+            recording: captureHere && dictation.recording(),
+            working: captureHere && dictation.working(),
             speaking: speech.speaking(),
-            conversationRunning: conversation.running(),
-            conversationTalking: conversation.talking(),
-            conversationSpeakingNow: conversation.speakingNow(),
+            conversationRunning: runningHere,
+            conversationTalking: runningHere && conversation.talking(),
+            conversationSpeakingNow: runningHere && conversation.speakingNow(),
         });
-        return { session, info };
+        return { target, info };
     }
 
     function drag(event) {
         if (event.phase === "down") {
-            dragOrigin = { x: offset.x, y: offset.y };
+            const target = resolveTarget(rt);
+            activeOffset = target && target.draft ? offsets.draft : offsets.session;
+            dragOrigin = { x: activeOffset.x, y: activeOffset.y };
             moved = false;
             return;
         }
@@ -83,14 +91,14 @@ function registerFloatingControl(rt, deps) {
         const dy = event.dy || 0;
         if (!moved && dx * dx + dy * dy >= 25) moved = true;
         if (event.cancelled) {
-            offset.x = dragOrigin.x;
-            offset.y = dragOrigin.y;
+            activeOffset.x = dragOrigin.x;
+            activeOffset.y = dragOrigin.y;
         } else if (moved && event.phase === "move") {
-            offset.x = dragOrigin.x + dx;
-            offset.y = dragOrigin.y + dy;
+            activeOffset.x = dragOrigin.x + dx;
+            activeOffset.y = dragOrigin.y + dy;
         }
         if (event.phase === "up" || event.cancelled) dragOrigin = null;
-        rt.refresh();
+        paint.Fire();
     }
 
     function guarded(action) {
@@ -128,19 +136,27 @@ function registerFloatingControl(rt, deps) {
         const next = Boolean(event && event.entered === true);
         if (next === hovered) return;
         hovered = next;
-        rt.refresh();
+        paint.Fire();
     }
 
     const timer = setInterval(() => {
         const now = rt.System.Now();
         const dt = Math.max(0, Math.min(0.1, (now - lastTick) / 1000));
         lastTick = now;
-        const info = current().info;
+        const previousState = cachedState?.info.state;
+        cachedState = current();
+        const info = cachedState.info;
         if (!info.visible) {
             waveActive = false;
             wave.reset();
+            if (displayWidth !== STATE_WIDTH.idle || widthVelocity !== 0) {
+                displayWidth = STATE_WIDTH.idle;
+                widthVelocity = 0;
+            }
             return;
         }
+        // Armed and listening have the same size, so the spring won't repaint this transition.
+        let needsPaint = previousState !== info.state;
         if (info.state === "recording" || info.state === "voice") {
             clock += dt;
             if (!waveActive) {
@@ -149,7 +165,7 @@ function registerFloatingControl(rt, deps) {
             }
             wave.push(clock, rmsToLevel(dictation.level()));
             hovered = false;
-            paint.Fire();
+            needsPaint = true;
         } else {
             if (waveActive) {
                 waveActive = false;
@@ -158,44 +174,32 @@ function registerFloatingControl(rt, deps) {
             if (info.state !== "listening") hovered = false;
             if (info.state === "processing") {
                 clock += dt;
-                paint.Fire();
+                needsPaint = true;
             }
-        }
-    }, TICK_MS);
-
-    const widthTimer = setInterval(() => {
-        const now = rt.System.Now();
-        const dt = Math.max(0.001, Math.min(0.032, (now - widthLast) / 1000));
-        widthLast = now;
-        const info = current().info;
-        if (!info.visible) {
-            if (displayWidth !== STATE_WIDTH.idle || widthVelocity !== 0) {
-                displayWidth = STATE_WIDTH.idle;
-                widthVelocity = 0;
-            }
-            return;
         }
         const target = STATE_WIDTH[info.state] || STATE_WIDTH.idle;
         const force = (target - displayWidth) * SPRING_STIFFNESS - widthVelocity * SPRING_DAMPING;
-        widthVelocity += force * dt;
-        displayWidth += widthVelocity * dt;
+        const widthDt = Math.max(0.001, Math.min(0.032, dt));
+        widthVelocity += force * widthDt;
+        displayWidth += widthVelocity * widthDt;
         if (Math.abs(target - displayWidth) < 0.08 && Math.abs(widthVelocity) < 0.08) {
             if (displayWidth !== target) {
                 displayWidth = target;
                 widthVelocity = 0;
-                paint.Fire();
+                needsPaint = true;
             }
-            return;
+        } else {
+            needsPaint = true;
         }
-        paint.Fire();
-    }, WIDTH_FRAME_MS);
+        if (needsPaint) paint.Fire();
+    }, TICK_MS);
 
     const orbTimer = setInterval(() => {
         const now = rt.System.Now();
         const dt = Math.max(0, Math.min(0.1, (now - orbLast) / 1000));
         orbLast = now;
         if (!orbSurface || !orbPixels) return;
-        const info = current().info;
+        const info = (cachedState || current()).info;
         if (!info.visible || info.state !== "listening") {
             orbActive = false;
             orbRenderedKey = "";
@@ -207,22 +211,22 @@ function registerFloatingControl(rt, deps) {
             orbRenderedKey = "";
         }
         const color = normalizeColor(rt.settings.get().controlColor);
+        const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
         const reduced = rt.App.ReducedMotion();
-        const key = reduced ? `${color}|still` : color;
+        const key = reduced ? `${color}|${ink}|still` : color;
         if (reduced) {
             if (key === orbRenderedKey) return;
-            renderOrb(orbPixels, ORB_SIZE, 0.9, color);
+            renderOrb(orbPixels, ORB_SIZE, 0.9, color, ink);
             orbRenderedKey = key;
         } else {
             orbClock += dt;
-            renderOrb(orbPixels, ORB_SIZE, 0.9 + orbClock, color);
+            renderOrb(orbPixels, ORB_SIZE, 0.9 + orbClock, color, ink);
         }
         rt.Images.UpdateRgba(orbSurface, orbPixels, ORB_SIZE, ORB_SIZE);
     }, ORB_FRAME_MS);
 
     rt.Disposing.Connect(() => {
         clearInterval(timer);
-        clearInterval(widthTimer);
         clearInterval(orbTimer);
         if (orbSurface && rt.Images && typeof rt.Images.Release === "function") {
             try {
@@ -234,27 +238,34 @@ function registerFloatingControl(rt, deps) {
     rt.ctx.AddSlot({
         at: "composer.before",
         id: "floating-voice-control",
-        render(view) {
+        render(view, props) {
             if (!rt.Composer.Active()) return null;
-            const currentValue = current();
-            if (!currentValue.session || !currentValue.info.visible) return null;
+            const currentValue = current(props);
+            if (!currentValue.target || !currentValue.info.visible) return null;
+            const draft = Boolean(currentValue.target.draft);
+            const offset = offsets[draft ? "draft" : "session"];
             const color = normalizeColor(rt.settings.get().controlColor);
+            const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
+            const reducedMotion = rt.App.ReducedMotion();
             const version = [
                 paint.Version(),
                 currentValue.info.state,
                 color,
+                ink,
                 offset.x,
                 offset.y,
-                currentValue.session.id,
+                targetKey(currentValue.target),
                 hovered,
                 rt.I18n.Locale().id,
                 rt.settings.version(),
                 rt.voice.Version(),
+                reducedMotion,
             ].join("|");
             return view.Memo("floating-voice-control", version, () => {
                 const node = renderControl(rt, {
                     info: currentValue.info,
                     color,
+                    ink,
                     seconds: clock,
                     heights: wave.heights(clock),
                     width: displayWidth,
@@ -262,7 +273,7 @@ function registerFloatingControl(rt, deps) {
                     hovered: currentValue.info.state === "listening" && hovered,
                     onHover,
                     actions,
-                    reducedMotion: rt.App.ReducedMotion(),
+                    reducedMotion,
                 });
                 if (!node) return null;
                 return ui.row(
@@ -270,11 +281,15 @@ function registerFloatingControl(rt, deps) {
                         key: "hf-control-layer",
                         h: 44,
                         justify: "center",
-                        pin: { left: 0, right: 0, bottom: Math.max(0, BASE_LIFT - offset.y) },
+                        pin: { left: 0, right: 0, bottom: 4 },
                     },
                     [
                         ui.row(
-                            { key: "hf-control-shift", offset: { x: offset.x, y: 0 }, align: "center" },
+                            {
+                                key: "hf-control-shift",
+                                offset: { x: offset.x, y: Math.min(4, offset.y) },
+                                align: "center",
+                            },
                             [node]
                         ),
                     ]

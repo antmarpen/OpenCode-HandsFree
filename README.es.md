@@ -117,7 +117,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 
 ### Píldora del compositor
 
-- El plugin dibuja un control de voz flotante encima del compositor dentro de la columna del chat, con el color de acento de **Settings > Voice > Experimental > Appearance** (azul por defecto). Se mantiene centrado al abrir o cerrar el sidebar o el panel lateral y se puede arrastrar; su desplazamiento vertical se conserva hasta reiniciar.
+- El plugin dibuja un control de voz flotante encima del compositor dentro de la columna del chat, con los colores de acento y secundario de **Settings > Voice > Experimental > Appearance** (azul y blanco por defecto). Se mantiene centrado al abrir o cerrar el sidebar o el panel lateral y se puede arrastrar; su desplazamiento vertical se conserva hasta reiniciar.
 - En reposo o armado muestra un botón circular compacto; al grabar o hablar se expande en una píldora con la onda en vivo y un botón de cancelar; al procesar muestra la animación de trabajo y el botón de parar; escuchando en conversación muestra el orbe animado. El micrófono solo aparece cuando el dictado tiene un proveedor configurado y el interruptor de dictado del chat está activado.
 - Mientras se lee una respuesta, el control cambia a una píldora de detener voz que corta la cola y el audio en curso.
 - En modo conversación el control cambia al icono de conversación o al orbe; al pulsar el orbe empieza el ciclo.
@@ -181,7 +181,7 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 - Empezar los chats nuevos en modo conversación.
 - Silencio tras la voz que cierra el turno (1200 ms por defecto).
 - Cerrar el micrófono cuando la ventana no tiene el foco.
-- Apariencia: color de acento de los controles de voz, con presets o un color hexadecimal personalizado.
+- Apariencia: colores de acento y secundario de los controles de voz, con presets o colores hexadecimales personalizados y una vista previa en vivo de la píldora de grabación.
 
 ## Desarrollo
 

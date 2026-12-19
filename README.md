@@ -117,7 +117,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 
 ### Composer pill
 
-- The plugin draws a floating voice control above the composer inside the chat column, using the accent color from **Settings > Voice > Experimental > Appearance** (blue by default). It stays centered when the sidebar or side panel opens or closes, and can be dragged; its vertical offset is kept until restart.
+- The plugin draws a floating voice control above the composer inside the chat column, using the accent and secondary colors from **Settings > Voice > Experimental > Appearance** (blue and white by default). It stays centered when the sidebar or side panel opens or closes, and can be dragged; its vertical offset is kept until restart.
 - Idle and armed states show a compact circular button; recording and voice states expand into a pill with the live waveform and a cancel button; processing shows the working animation and stop button; conversation listening shows the animated orb. The microphone is only shown when dictation has a provider configured and the chat's dictation switch is on.
 - While a reply is being read, the control switches to a stop-speaking pill that cuts the queued audio and the current playback.
 - In conversation mode the control switches to the conversation icon or orb; pressing the orb starts the loop.
@@ -181,7 +181,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Start new chats in conversation mode.
 - Silence after speech that closes a turn (1200 ms by default).
 - Close the microphone while the window is not focused.
-- Appearance: accent color for the voice controls, with presets or a custom hex color.
+- Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
 ## Development
 

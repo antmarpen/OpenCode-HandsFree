@@ -26,6 +26,8 @@ function load(file, dependencies = {}, globals = {}) {
         module,
         require: (name) => dependencies[name] || load(path.resolve(path.dirname(file), name)),
         console,
+        setTimeout,
+        clearTimeout,
         ...globals,
     });
     return module.exports;
@@ -83,6 +85,7 @@ function createWorld(options = {}) {
         now: 1000,
         composerText: "",
         speaking: false,
+        ducked: false,
         speechCancels: 0,
         toasts: [],
         delivered: [],
@@ -189,12 +192,15 @@ function createWorld(options = {}) {
         world.transcribeCalls.push(audio);
         return new Promise((resolve) => world.transcribeDeferreds.push(resolve));
     };
-    const deliver = async (...args) => {
+    const deliver = options.deliver || (async (...args) => {
         world.delivered.push(args);
-    };
+    });
     const speech = {
         speaking: () => world.speaking,
+        duck: () => { world.ducked = true; },
+        restore: () => { world.ducked = false; },
         cancel() {
+            world.ducked = false;
             world.speaking = false;
             world.speechCancels += 1;
         },
@@ -205,7 +211,7 @@ function createWorld(options = {}) {
     };
 
     const dictation = createDictation(rt, { interrupt() {}, transcribe, deliver });
-    const conversation = createConversation(rt, { dictation, speech, status, stopSpeaking });
+    const conversation = createConversation(rt, { dictation, speech, status, stopSpeaking, handoff: options.handoff });
     const tickFn = tickFns[tickFns.length - 1];
 
     world.rt = rt;
@@ -239,6 +245,74 @@ function createWorld(options = {}) {
     };
     return world;
 }
+
+test("a slow first send waits for the created session and subsequent turns reuse it", async () => {
+    const { createDraftHandoff } = load("gui/lib/draft-handoff");
+    const { createDelivery } = load("gui/services/delivery");
+    const handoff = createDraftHandoff();
+    const world = createWorld({ handoff, deliver: (...args) => deliver(...args) });
+    const { rt, conversation, dictation } = world;
+    const deliver = createDelivery(rt, { handoff });
+    const requests = [];
+    let created;
+    let session;
+    rt.currentRoute = () => session ? { kind: "session" } : { kind: "draft", directory: "/work", server: "sidecar" };
+    rt.Sessions.Routed = () => session;
+    rt.Server = {
+        EncodeUri: encodeURIComponent,
+        async RequestAsync(method, path) {
+            requests.push(path);
+            if (path === "/api/session") return new Promise((resolve) => { created = resolve; });
+            return { ok: true };
+        },
+    };
+    const tabs = [{ id: "original", kind: "draft", active: true, server: "local", directory: "/work" }];
+    const listeners = new Set();
+    let openRequested;
+    rt.Composer.IsEmpty = () => true;
+    rt.Tabs = {
+        List: () => tabs.map((tab) => ({ ...tab })),
+        Changed: {
+            Connect(fn) {
+                listeners.add(fn);
+                return { Disconnect: () => listeners.delete(fn) };
+            },
+        },
+        Open({ sessionId }) {
+            openRequested = sessionId;
+            return "tab";
+        },
+        Close(id) {
+            const index = tabs.findIndex((tab) => tab.id === id);
+            if (index >= 0) tabs.splice(index, 1);
+        },
+    };
+    async function speak(index) {
+        await world.tickVoiced(20);
+        for (let i = 0; i < 48 && !world.transcribeCalls[index]; i++) await world.tickQuiet();
+        await world.resolveTranscription(index, { text: `turn ${index}` });
+    }
+    conversation.start();
+    await world.tick();
+    await speak(0);
+    await world.tick(10);
+    assert.equal(dictation.working(), true);
+    assert.equal(world.captures.length, 1, "do not record another turn for the draft");
+    created({ ok: true, json: { data: { id: "created" } } });
+    await flush();
+    assert.equal(openRequested, "created");
+    assert.deepEqual(tabs.map((tab) => tab.id), ["original"], "keep draft until Desktop opens the session");
+    session = { id: openRequested, serverId: "local", directory: "/work" };
+    tabs[0].active = false;
+    tabs.push({ id: "tab", kind: "session", sessionId: session.id, active: true, server: "local", directory: "/work" });
+    for (const notify of [...listeners]) notify();
+    await world.tick(2);
+    assert.deepEqual(tabs.map((tab) => tab.id), ["tab"]);
+    assert.equal(listeners.size, 0);
+    assert.equal(dictation.recording(), true);
+    await speak(1);
+    assert.deepEqual(requests, ["/api/session", "/api/session/created/prompt", "/api/session/created/prompt"]);
+});
 
 test("conversation loop: turn is trimmed, transcribed with delay, delivered, and listening restarts", async () => {
     const world = createWorld();
@@ -297,6 +371,75 @@ test("conversation loop: turn is trimmed, transcribed with delay, delivered, and
     assert.ok(world.currentCapture().cancelled, "stop cancels the live capture");
 });
 
+test("runningFor follows the live target before the navigation tick and explicit start switches owner", async () => {
+    const world = createWorld();
+    const { conversation, dictation, rt } = world;
+    let session = { id: "session-a", serverId: "srv" };
+    rt.Sessions.Routed = () => session;
+    conversation.start();
+    await world.tick();
+    assert.equal(conversation.runningFor({ id: "session-a", serverId: "srv" }), true);
+    assert.equal(conversation.runningFor({ id: "session-b", serverId: "srv" }), false);
+
+    // The target changes synchronously, before the 40 ms driver has cancelled capture.
+    session = { id: "session-b", serverId: "srv" };
+    assert.equal(conversation.running(), true, "global command state remains active until tick");
+    assert.equal(conversation.runningFor(session), false, "UI state is target-scoped immediately");
+
+    // An immediate click must not be swallowed by the previous owner's running flag.
+    conversation.start();
+    await flush();
+    assert.equal(dictation.recording(), true, "new target starts capture without waiting for tick");
+    assert.ok(world.captures[0].cancelled, "unrelated live capture is cancelled first");
+    assert.equal(conversation.runningFor(session), true);
+});
+
+test("a new draft never inherits listening; returning to the original chat resumes it", async () => {
+    const world = createWorld();
+    const { conversation, dictation, rt } = world;
+    let draftId = null;
+    rt.currentDraftId = () => draftId;
+    rt.currentRoute = () => draftId
+        ? { kind: "draft", directory: "/work", server: "sidecar" }
+        : { kind: "session" };
+    conversation.start();
+    await world.tick();
+    draftId = "first";
+    assert.equal(conversation.runningFor(), false);
+    await world.tick();
+    assert.equal(world.captures[0].cancelled, true);
+    assert.equal(dictation.recording(), false);
+    conversation.start();
+    await world.tick();
+    assert.equal(conversation.runningFor(), true);
+    draftId = "second";
+    assert.equal(conversation.runningFor(), false, "same folder, different draft");
+    await world.tick();
+    assert.equal(world.captures[1].cancelled, true);
+    assert.equal(dictation.recording(), false);
+    draftId = null;
+    await world.tick();
+    assert.equal(conversation.runningFor(), true);
+    assert.equal(world.captures.length, 3);
+    draftId = "third";
+    await world.tick();
+    assert.equal(dictation.recording(), false);
+});
+
+test("navigation tick cancels a live capture from an unrelated target", async () => {
+    const world = createWorld();
+    const { conversation, dictation, rt } = world;
+    let session = { id: "session-a", serverId: "srv" };
+    rt.Sessions.Routed = () => session;
+    conversation.start();
+    await world.tick();
+    session = { id: "session-b", serverId: "srv" };
+    assert.equal(conversation.runningFor(session), false);
+    await world.tick();
+    assert.equal(dictation.recording(), false);
+    assert.ok(world.captures[0].cancelled);
+});
+
 test("barge-in: sustained voice while the reply speaks stops playback and the next turn delivers", async () => {
     const world = createWorld();
     const { conversation, dictation } = world;
@@ -308,6 +451,7 @@ test("barge-in: sustained voice while the reply speaks stops playback and the ne
     world.speaking = true;
     await world.tickVoiced(3);
     assert.equal(conversation.phase(), "speaking");
+    assert.equal(world.ducked, true);
     assert.equal(world.stopSpeakingCalls.length, 1, "no barge-in before the threshold");
 
     // 12 more voiced ticks: accumulated voiced time passes the 600 ms barge threshold.

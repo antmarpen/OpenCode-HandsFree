@@ -1,4 +1,4 @@
-const { normalizeColor } = require("./control-color");
+const { DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
 
 function channels(hex) {
     const color = normalizeColor(hex);
@@ -18,9 +18,9 @@ function mix(a, b, amount) {
  * Software version of the mockup's liquid-light shader. Writes straight-alpha
  * RGBA pixels into `pixels` for an Images.UpdateRgba surface.
  */
-function renderOrb(pixels, size, seconds, accent) {
+function renderOrb(pixels, size, seconds, accent, ink = DEFAULT_CONTROL_INK) {
     const base = channels(accent);
-    const white = [1, 1, 1];
+    const highlight = channels(normalizeColor(ink, DEFAULT_CONTROL_INK));
     const time = Number.isFinite(seconds) ? seconds : 0.9;
     const blobs = [];
     for (let index = 0; index < 5; index++) {
@@ -37,7 +37,7 @@ function renderOrb(pixels, size, seconds, accent) {
             cx,
             cy,
             factor: 1 / (2 * sigma * sigma),
-            wax: mix(base, white, whiteAmount),
+            wax: mix(base, highlight, whiteAmount),
         });
     }
 
