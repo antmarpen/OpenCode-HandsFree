@@ -12,7 +12,7 @@ function load(file) {
     return module.exports;
 }
 
-test("the legacy threshold separates quiet speech from background silence", () => {
+test("the meter threshold separates quiet speech from background silence", () => {
     const { rmsToLevel } = load(path.resolve(__dirname, "../gui/lib/meter.js"));
     assert.equal(rmsToLevel(0), 0);
     assert.ok(rmsToLevel(0.004) < 0.22);

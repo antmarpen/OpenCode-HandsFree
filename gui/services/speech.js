@@ -20,7 +20,7 @@ function clampRate(rate) {
  * windows never read the same reply.
  *
  * Pending: the host Audio service has no output-device listing or sink selection yet. When
- * `Audio.ListOutputDevicesAsync` / a `deviceId` play option lands upstream, re-add the output
+ * `Audio.ListOutputDevicesAsync` / a `deviceId` play option lands upstream, add the output
  * device setting and pass the selected sink here.
  */
 function createSpeech(rt, credentials) {

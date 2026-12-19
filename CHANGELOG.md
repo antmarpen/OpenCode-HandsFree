@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Plugin manifest version now matches the package release (`0.2.1` instead of `0.1.1`).
 
+### Removed
+
+- Removed the legacy Electron/Solid GUI, Vite build, Electron/Solid dev dependencies and `dist/` package contents from `main`; Desktop 2.5.x remains on the frozen `0.1.1` line (`legacy-2.5` branch, npm `legacy` tag).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

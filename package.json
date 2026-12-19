@@ -38,43 +38,26 @@
   },
   "files": [
     "src",
-    "dist",
     "gui",
     "CHANGELOG.md"
   ],
   "scripts": {
     "dev": "node scripts/dev-gui.mjs",
-    "build": "vite build",
-    "watch": "vite build --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.gui.json && node scripts/check-gui.mjs",
     "check:gui": "node scripts/check-gui.mjs",
-    "prepack": "npm run build && npm run check:gui"
+    "prepack": "npm run check:gui"
   },
   "peerDependencies": {
-    "@opencode/plugin": ">=2.6.4 <3",
-    "effect": ">=4.0.0 <5",
-    "solid-js": ">=1.9.0"
+    "@opencode/plugin": ">=2.6.4 <3"
   },
   "peerDependenciesMeta": {
     "@opencode/plugin": {
       "optional": true
-    },
-    "effect": {
-      "optional": true
-    },
-    "solid-js": {
-      "optional": true
     }
   },
   "devDependencies": {
-    "@opencode/plugin": "2.5.1",
-    "@opencode/plugin-gui-types": "npm:@opencode/plugin@2.6.4",
+    "@opencode/plugin": "2.6.4",
     "@types/node": "^26.6.6",
-    "effect": "^4.1.0",
-    "electron": "^45.4.1",
-    "solid-js": "^1.9.20",
-    "typescript": "^7.0.2",
-    "vite": "^7.3.8",
-    "vite-plugin-solid": "^2.11.17"
+    "typescript": "^7.0.2"
   }
 }

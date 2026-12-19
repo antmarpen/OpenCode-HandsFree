@@ -41,7 +41,7 @@ function findDesktop() {
 const desktop = findDesktop()
 if (!desktop) {
   console.error(
-    "Could not find opencode-desktop. Install OpenCode Desktop 2.6+ or set OPENCODE_DESKTOP_BIN."
+    "Could not find opencode-desktop. Install OpenCode Desktop 2.6.4+ or set OPENCODE_DESKTOP_BIN."
   )
   process.exit(1)
 }
