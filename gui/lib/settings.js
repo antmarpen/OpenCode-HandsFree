@@ -70,9 +70,12 @@ function validSilence(value) {
 
 function createSettings(Store) {
     const holder = Store.Value("settings", clone(DEFAULT_SETTINGS));
+    const cacheable = Boolean(holder.Changed && typeof holder.Changed.Connect === "function");
+    let raw = holder.Get();
+    let cached = null;
 
-    function get() {
-        const settings = merge(DEFAULT_SETTINGS, holder.Get());
+    function normalized(value) {
+        const settings = merge(DEFAULT_SETTINGS, value);
         settings.controlColor = normalizeColor(settings.controlColor);
         settings.controlInk = normalizeColor(settings.controlInk, DEFAULT_CONTROL_INK);
         if (!validSilence(settings.conversation.silenceMs)) {
@@ -81,9 +84,26 @@ function createSettings(Store) {
         return settings;
     }
 
+    if (cacheable) {
+        holder.Changed.Connect((value) => {
+            raw = value;
+            cached = null;
+        });
+    }
+
+    function get() {
+        if (!cacheable) return normalized(holder.Get());
+        if (!cached) cached = normalized(raw);
+        return cached;
+    }
+
     function update(mutate) {
-        const draft = get();
+        const draft = normalized(cacheable ? raw : holder.Get());
         mutate(draft);
+        if (cacheable) {
+            raw = draft;
+            cached = null;
+        }
         holder.Set(draft);
         return draft;
     }

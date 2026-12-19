@@ -12,6 +12,7 @@ const { createSpeech } = require("./services/speech");
 const { createDelivery } = require("./services/delivery");
 const { createDictation } = require("./services/dictation");
 const { createConversation } = require("./services/conversation");
+const { createDraftHandoff } = require("./lib/draft-handoff");
 const { subscribeReplies } = require("./window/replies");
 const { createReplyQueue } = require("./window/reply-queue");
 const { registerCommands } = require("./window/commands");
@@ -25,6 +26,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     rt.voice.Changed.Connect(() => rt.refresh());
     rt.Sessions.RoutedChanged.Connect(() => rt.refresh());
+    if (rt.App && rt.App.RouteChanged) rt.App.RouteChanged.Connect(() => rt.refresh());
     rt.Models.Changed.Connect(() => rt.refresh());
     rt.I18n.Changed.Connect(() => rt.refresh());
 
@@ -50,7 +52,8 @@ module.exports = plugin.defineWindow((ctx) => {
         speech.cancel();
     });
 
-    const delivery = createDelivery(rt);
+    const draftHandoff = createDraftHandoff();
+    const delivery = createDelivery(rt, { handoff: draftHandoff });
     const dictation = createDictation(rt, {
         transcribe,
         deliver: delivery,
@@ -61,6 +64,7 @@ module.exports = plugin.defineWindow((ctx) => {
         speech,
         status,
         stopSpeaking,
+        handoff: draftHandoff,
     });
 
     const capturing = () =>

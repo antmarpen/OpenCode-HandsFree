@@ -4,14 +4,11 @@ const MESSAGES = {
     conversation: { on: "status.conversationOn", off: "status.conversationOff" },
 };
 
-function sessionKey(session) {
-    return `${session.serverId || "local"}:${session.id}`;
-}
-
 /** Reads a session's switches, falling back to the settings defaults. */
 function readFlags(rt, sessionOrId) {
-    const id = typeof sessionOrId === "string" ? sessionOrId : sessionOrId.id;
-    const stored = rt.voice.Get(id) || {};
+    const draft = Boolean(sessionOrId && typeof sessionOrId === "object" && sessionOrId.draft === true);
+    const id = typeof sessionOrId === "string" ? sessionOrId : sessionOrId && sessionOrId.id;
+    const stored = draft || !id ? {} : rt.voice.Get(id) || {};
     const settings = rt.settings.get();
     const conversation = stored.conversation ?? settings.conversation.default;
     return {
@@ -82,4 +79,4 @@ function setVoice(rt, session, enabled) {
     rt.Toast.Info(rt.I18n.T(enabled ? "status.voiceOn" : "status.voiceOff"));
 }
 
-module.exports = { sessionKey, readFlags, setFlag, toggleFlag, setVoice };
+module.exports = { readFlags, setFlag, toggleFlag, setVoice };

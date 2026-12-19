@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Floating control icons, waveform, processing bars, hover cancel control and conversation orb highlights now use the configured secondary color instead of hardcoded white.
+- New chats use the default voice settings and show the floating control above the composer, as existing sessions do. Review mode inserts the transcript in the composer. Auto-send and conversation mode create a session, send the first message and close the original empty draft once the new tab opens.
+- Opening a new chat while another chat is listening leaves the new chat ready to start. Each draft has its own listening state, even in the same project.
+- Floating control waveforms and dragging stay smooth in new chats, with shared placement above the composer and coalesced repaints.
 
 ## [0.2.1] - 2026-12-19
 
