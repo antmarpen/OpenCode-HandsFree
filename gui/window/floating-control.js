@@ -1,6 +1,7 @@
 const ui = require("@opencode/ui");
 const { readFlags } = require("../lib/flags");
 const { draftTarget, resolveTarget, targetKey } = require("../lib/target");
+const { draftControlTop } = require("../lib/draft-layout");
 const { DEFAULT_CONTROL_INK, normalizeColor } = require("../lib/control-color");
 const { resolveControlState } = require("../lib/control-state");
 const { rmsToLevel } = require("../lib/meter");
@@ -235,68 +236,101 @@ function registerFloatingControl(rt, deps) {
         }
     });
 
-    rt.ctx.AddSlot({
-        at: "composer.before",
-        id: "floating-voice-control",
-        render(view, props) {
-            if (!rt.Composer.Active()) return null;
-            const currentValue = current(props);
-            if (!currentValue.target || !currentValue.info.visible) return null;
-            const draft = Boolean(currentValue.target.draft);
-            const offset = offsets[draft ? "draft" : "session"];
-            const color = normalizeColor(rt.settings.get().controlColor);
-            const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
-            const reducedMotion = rt.App.ReducedMotion();
-            const version = [
-                paint.Version(),
-                currentValue.info.state,
-                color,
-                ink,
-                offset.x,
-                offset.y,
-                targetKey(currentValue.target),
-                hovered,
-                rt.I18n.Locale().id,
-                rt.settings.version(),
-                rt.voice.Version(),
-                reducedMotion,
-            ].join("|");
-            return view.Memo("floating-voice-control", version, () => {
-                const node = renderControl(rt, {
-                    info: currentValue.info,
+    function renderSlot(placement) {
+        const overlay = placement === "window.overlay";
+        return {
+            at: placement,
+            id: `floating-voice-control-${overlay ? "draft" : "session"}`,
+            render(view, props) {
+                // Drafts keep the control in the window overlay: the draft page cache is
+                // invalidated by every plugin surface update, which makes the pill lag there.
+                if (!overlay && props && props.draft) return null;
+                if (!rt.Composer.Active()) return null;
+                const currentValue = current(props);
+                if (!currentValue.target || !currentValue.info.visible) return null;
+                const draft = Boolean(currentValue.target.draft);
+                if (overlay !== draft) return null;
+                const offset = offsets[draft ? "draft" : "session"];
+                const color = normalizeColor(rt.settings.get().controlColor);
+                const ink = normalizeColor(rt.settings.get().controlInk, DEFAULT_CONTROL_INK);
+                const reducedMotion = rt.App.ReducedMotion();
+                const version = [
+                    paint.Version(),
+                    currentValue.info.state,
                     color,
                     ink,
-                    seconds: clock,
-                    heights: wave.heights(clock),
-                    width: displayWidth,
-                    orbSurface,
-                    hovered: currentValue.info.state === "listening" && hovered,
-                    onHover,
-                    actions,
+                    offset.x,
+                    offset.y,
+                    targetKey(currentValue.target),
+                    hovered,
+                    rt.I18n.Locale().id,
+                    rt.settings.version(),
+                    rt.voice.Version(),
                     reducedMotion,
-                });
-                if (!node) return null;
-                return ui.row(
-                    {
-                        key: "hf-control-layer",
-                        h: 44,
-                        justify: "center",
-                        pin: { left: 0, right: 0, bottom: 4 },
-                    },
-                    [
-                        ui.row(
+                    overlay ? props.width : "",
+                    overlay ? props.height : "",
+                ].join("|");
+                return view.Memo(`floating-voice-control-${placement}`, version, () => {
+                    const node = renderControl(rt, {
+                        info: currentValue.info,
+                        color,
+                        ink,
+                        seconds: clock,
+                        heights: wave.heights(clock),
+                        width: displayWidth,
+                        orbSurface,
+                        hovered: currentValue.info.state === "listening" && hovered,
+                        onHover,
+                        actions,
+                        reducedMotion,
+                    });
+                    if (!node) return null;
+                    if (overlay) {
+                        const top = draftControlTop(props.width, props.height);
+                        return ui.row(
                             {
-                                key: "hf-control-shift",
-                                offset: { x: offset.x, y: Math.min(4, offset.y) },
-                                align: "center",
+                                key: "hf-control-layer",
+                                h: 44,
+                                justify: "center",
+                                pin: { left: 0, right: 0, top: top + Math.min(4, offset.y) },
                             },
-                            [node]
-                        ),
-                    ]
-                );
-            });
-        },
-    });
+                            [
+                                ui.row(
+                                    {
+                                        key: "hf-control-shift",
+                                        offset: { x: offset.x, y: 0 },
+                                        align: "center",
+                                    },
+                                    [node]
+                                ),
+                            ]
+                        );
+                    }
+                    return ui.row(
+                        {
+                            key: "hf-control-layer",
+                            h: 44,
+                            justify: "center",
+                            pin: { left: 0, right: 0, bottom: 4 },
+                        },
+                        [
+                            ui.row(
+                                {
+                                    key: "hf-control-shift",
+                                    offset: { x: offset.x, y: Math.min(4, offset.y) },
+                                    align: "center",
+                                },
+                                [node]
+                            ),
+                        ]
+                    );
+                });
+            },
+        };
+    }
+
+    rt.ctx.AddSlot(renderSlot("composer.before"));
+    rt.ctx.AddSlot(renderSlot("window.overlay"));
 }
 
 module.exports = { registerFloatingControl };
