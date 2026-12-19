@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Optional cloud speech speed setting in Settings > Output. When set, requests include `speed` in the OpenAI-compatible `/audio/speech` body (clamped to 0.25–4); leaving it empty uses the provider default and local rate stays independent.
+- Cloud replies now prefetch the next speech chunk while the current chunk plays, removing most synthesis dead air between long chunks while keeping stop, barge-in and error handling intact.
 
 ## [0.2.2] - 2026-12-19
 

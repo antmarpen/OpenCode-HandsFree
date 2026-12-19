@@ -69,9 +69,9 @@ function createSpeech(rt, credentials) {
             rt.Console.Log(
                 `voice: speaking provider=${settings.speak.provider || "manual"} url=${safeURL(url)}`
             );
-            for (const [index, part] of parts.entries()) {
-                if (ticket !== generation) return;
-                const spoken = await speakCloud(
+            const speed = normalizeCloudSpeed(settings.speak.cloudSpeed);
+            const requestChunk = (part) => {
+                const pending = speakCloud(
                     rt,
                     {
                         text: part,
@@ -79,11 +79,23 @@ function createSpeech(rt, credentials) {
                         model: settings.speak.cloudModel,
                         voice: settings.speak.cloudVoice,
                         format: settings.speak.format,
-                        speed: normalizeCloudSpeed(settings.speak.cloudSpeed),
+                        speed,
                     },
                     resolved.key
                 );
+                // Cancellation may skip awaiting this promise; keep its rejection handled.
+                pending.catch(() => {});
+                return pending;
+            };
+            // Start chunk 0 immediately, then prefetch one chunk ahead while the current one plays.
+            let nextChunk = requestChunk(parts[0]);
+            for (let index = 0; index < parts.length; index++) {
                 if (ticket !== generation) return;
+                const spoken = await nextChunk;
+                if (ticket !== generation) return;
+                if (index + 1 < parts.length) {
+                    nextChunk = requestChunk(parts[index + 1]);
+                }
                 const completed = await rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
                     volume,
                 });
