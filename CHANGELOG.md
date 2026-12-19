@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Secondary control color setting and a live recording-pill preview in Settings > Experimental > Appearance, so icons, waveform, orb highlights and processing bars stay legible on light primary colors.
+
+### Fixed
+
+- Floating control icons, waveform, processing bars, hover cancel control and conversation orb highlights now use the configured secondary color instead of hardcoded white.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed

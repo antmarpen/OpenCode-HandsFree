@@ -20,8 +20,16 @@ function loadCommonJs(file, mocks = {}) {
 function node(kind) {
     return (props = {}, children = []) => ({ kind, props, children: Array.isArray(children) ? children : [children] });
 }
-const mockUi = { box: node("box"), row: node("row"), icon: node("icon"), surface: node("surface") };
+const mockUi = {
+    box: node("box"),
+    row: node("row"),
+    icon: (name, props = {}) => ({ kind: "icon", props: { name, ...props }, children: [] }),
+    surface: node("surface"),
+};
 const { renderControl } = loadCommonJs("gui/window/control-pill.js", { "@opencode/ui": mockUi });
+const { renderControlPreview, PREVIEW_HEIGHTS } = loadCommonJs("gui/window/control-preview.js", {
+    "@opencode/ui": mockUi,
+});
 
 const { resolveControlState } = loadCommonJs("gui/lib/control-state.js");
 const { orbModel } = loadCommonJs("gui/lib/orb-model.js");
@@ -202,6 +210,88 @@ test("dictation and voice pills lay the wave out across the available width", ()
     assert.equal(recording.children[0].props.key, "hf-main");
     assert.equal(recording.children[1].props.key, "hf-wave");
     assert.equal(recording.children[2].props.key, "hf-end");
+});
+
+test("every control state draws its icons and bars with the secondary ink", () => {
+    const rt = { I18n: { T: (key) => key } };
+    const actions = { drag() {}, primary() {}, cancel() {}, stop() {} };
+    const ink = "#111111";
+    const collect = (node, out = { icons: [], fills: [] }) => {
+        if (!node) return out;
+        if (node.kind === "icon") out.icons.push(node.props.color);
+        if (node.kind === "box" && node.props.fill) out.fills.push(node.props.fill);
+        for (const child of node.children || []) collect(child, out);
+        return out;
+    };
+    const render = (state, extra = {}) =>
+        renderControl(rt, {
+            info: { state, visible: true },
+            color: "#ffcc00",
+            ink,
+            seconds: 1,
+            heights: Array.from({ length: 32 }, () => 10),
+            hovered: false,
+            onHover() {},
+            orbSurface: "surface-id",
+            actions,
+            reducedMotion: false,
+            ...extra,
+        });
+
+    for (const state of ["idle", "armed", "recording", "voice", "processing", "playing"]) {
+        const result = collect(render(state));
+        assert.ok(result.icons.length > 0, `${state} draws icons`);
+        assert.ok(result.icons.every((color) => color === ink), `${state} icons use ink`);
+    }
+    const recording = collect(render("recording"));
+    assert.ok(recording.fills.filter((fill) => fill === ink).length >= 32, "wave bars use ink");
+    const processing = collect(render("processing"));
+    assert.ok(processing.fills.filter((fill) => fill === ink).length >= 4, "processing bars use ink");
+    const hovered = collect(render("listening", { hovered: true }));
+    assert.ok(
+        hovered.icons.filter((color) => color === ink).length >= 1,
+        "hover cancel cross uses ink"
+    );
+    const fallback = collect(render("idle", { ink: undefined }));
+    assert.ok(fallback.icons.every((color) => color === "#ffffff"), "ink falls back to white");
+});
+
+test("the settings preview renders the recording pill with both colors", () => {
+    const rt = { I18n: { T: (key) => key } };
+    const preview = renderControlPreview(rt, { color: "#ffcc00", ink: "#111111" });
+    assert.equal(preview.props.key, "hf-control");
+    assert.equal(preview.props.fill, "#ffcc00");
+    assert.equal(preview.props.w, 252);
+    assert.equal(PREVIEW_HEIGHTS.length, 32);
+    const main = preview.children[0];
+    const wave = preview.children[1];
+    const end = preview.children[2];
+    assert.equal(main.props.key, "hf-main");
+    assert.equal(main.props.onPress, undefined, "preview controls are not interactive");
+    assert.equal(main.children[0].props.color, "#111111");
+    assert.equal(wave.props.key, "hf-wave");
+    assert.equal(wave.children.length, 32);
+    assert.ok(wave.children.every((bar) => bar.props.fill === "#111111"));
+    assert.equal(end.props.key, "hf-end");
+    assert.equal(end.children[0].props.color, "#111111");
+});
+
+test("orb rendering uses the secondary color for its highlights", () => {
+    const whiteOrb = createOrbPixels(64);
+    renderOrb(whiteOrb, 64, 1.2, "#405aff");
+    const inkOrb = createOrbPixels(64);
+    renderOrb(inkOrb, 64, 1.2, "#405aff", "#111111");
+    assert.notDeepEqual(Array.from(whiteOrb), Array.from(inkOrb));
+    const center = ((64 / 2) * 64 + 64 / 2) * 4;
+    assert.ok(whiteOrb[center + 1] > inkOrb[center + 1], "dark ink removes the white highlight lift");
+
+    const whiteLayers = orbModel("#405aff");
+    const inkLayers = orbModel("#405aff", "#111111");
+    const whiteBlob = whiteLayers.layers[0].blobs[0].gradient[0];
+    const inkBlob = inkLayers.layers[0].blobs[0].gradient[0];
+    assert.notEqual(whiteBlob, inkBlob);
+    assert.equal(whiteLayers.color, "#405aff");
+    assert.equal(inkLayers.color, "#405aff");
 });
 
 test("orb layers use the selected color and native continuous loops", () => {

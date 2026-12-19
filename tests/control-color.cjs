@@ -7,7 +7,9 @@ const colorModule = { exports: {} };
 vm.runInNewContext(source, { module: colorModule });
 const {
     DEFAULT_CONTROL_COLOR,
+    DEFAULT_CONTROL_INK,
     COLOR_PRESETS,
+    INK_PRESETS,
     normalizeColor,
     mixHex,
     withAlpha,
@@ -23,7 +25,11 @@ test("normalizes valid hex colors and falls back for invalid values", () => {
     assert.equal(normalizeColor("red; background:url(x)"), DEFAULT_CONTROL_COLOR);
     assert.equal(normalizeColor("#405aff;color:red"), DEFAULT_CONTROL_COLOR);
     assert.equal(normalizeColor("url(#405aff)"), DEFAULT_CONTROL_COLOR);
+    assert.equal(normalizeColor("invalid", "#ffffff"), "#ffffff");
+    assert.equal(DEFAULT_CONTROL_INK, "#ffffff");
     assert.equal(COLOR_PRESETS.length, 6);
+    assert.equal(INK_PRESETS.length, 2);
+    assert.ok(INK_PRESETS.some((preset) => preset.value === DEFAULT_CONTROL_INK));
 });
 
 test("mixes hex colors with clamped amounts", () => {
