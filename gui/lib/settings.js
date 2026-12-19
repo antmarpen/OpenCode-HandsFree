@@ -92,8 +92,10 @@ function createSettings(Store) {
     }
 
     if (cacheable) {
-        holder.Changed.Connect((value) => {
-            raw = value;
+        // Desktop can emit a change payload that differs from the saved settings.
+        // Read the current snapshot once per change, outside the animation loop.
+        holder.Changed.Connect(() => {
+            raw = holder.Get();
             cached = null;
         });
     }

@@ -53,6 +53,45 @@ test("cloud speed is optional and empty values stay unset", () => {
     assert.equal(normalizeCloudSpeed(0.1), 0.25);
 });
 
+test("engine switches read saved settings even when change notifications lack a snapshot", () => {
+    let stored = {
+        inputEngine: "cloud",
+        outputEngine: "cloud",
+        transcribe: { provider: "nan", cloudModel: "whisper-large-v3" },
+        speak: { provider: "nan", cloudModel: "kokoro", cloudSpeed: 1.5 },
+    };
+    let notify;
+    const settings = createSettings({
+        Value: () => ({
+            Get: () => structuredClone(stored),
+            Set(value) {
+                stored = structuredClone(value);
+                notify();
+            },
+            Changed: { Connect: (handler) => { notify = handler; } },
+        }),
+    });
+
+    for (const field of ["outputEngine", "inputEngine"]) {
+        for (const engine of ["local", "cloud"]) {
+            settings.update((draft) => { draft[field] = engine; });
+            const current = settings.get();
+            assert.equal(current[field], engine);
+            assert.equal(current.transcribe.provider, "nan");
+            assert.equal(current.transcribe.cloudModel, "whisper-large-v3");
+            assert.equal(current.speak.provider, "nan");
+            assert.equal(current.speak.cloudModel, "kokoro");
+            assert.equal(current.speak.cloudSpeed, 1.5);
+        }
+    }
+
+    // A delayed notification must not undo a newer change from another window.
+    const previous = stored;
+    stored = { ...stored, outputEngine: "local" };
+    notify(previous);
+    assert.equal(settings.get().outputEngine, "local");
+});
+
 test("settings preserve engines and normalized cloud speed across updates", () => {
     let stored = {
         inputEngine: "cloud",
