@@ -1,4 +1,5 @@
 const { endpoint } = require("../lib/urls");
+const { normalizeCloudSpeed } = require("../lib/speech-options");
 
 const MIME = {
     wav: "audio/wav",
@@ -15,6 +16,14 @@ async function speakCloud(rt, input, apiKey) {
         throw new Error(rt.I18n.T("error.cloudURLMissing"));
     }
     const format = String(input.format || "mp3").replace(/^\./, "");
+    const body = {
+        model: input.model || "tts-1",
+        input: input.text,
+        voice: input.voice || "alloy",
+        response_format: format,
+    };
+    const speed = normalizeCloudSpeed(input.speed);
+    if (speed !== null) body.speed = speed;
     const response = await rt.Http.FetchAsync({
         url: endpoint(input.url, "audio/speech"),
         method: "POST",
@@ -22,12 +31,7 @@ async function speakCloud(rt, input, apiKey) {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-            model: input.model || "tts-1",
-            input: input.text,
-            voice: input.voice || "alloy",
-            response_format: format,
-        }),
+        body: JSON.stringify(body),
         responseType: "bytes",
         timeout: 120,
     });
