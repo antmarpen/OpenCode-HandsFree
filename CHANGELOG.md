@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+
+- New-chat voice controls now render in the window overlay and mirror Desktop's draft composer position, so waveforms and dragging stay smooth while remaining centered above the composer.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
@@ -105,7 +111,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Voice page.
 - Experimental conversation mode with silence-based turn closing and barge-in.
 
-[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...v0.2.1
