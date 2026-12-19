@@ -92,6 +92,8 @@
   "settings.noModels": "No se han encontrado modelos disponibles",
   "settings.rate": "Velocidad",
   "settings.rate.description": "Multiplicador de velocidad de la voz local. 1 es normal, 0,5 más lento y 2 más rápido.",
+  "settings.cloudSpeed": "Velocidad",
+  "settings.cloudSpeed.description": "Multiplicador de velocidad opcional para la voz en la nube (0,25 a 4). Déjalo vacío para usar el valor predeterminado del proveedor.",
   "settings.format": "Formato de audio",
   "settings.format.description": "Formato de respuesta para la voz en la nube. mp3 es el predeterminado porque pesa menos y lo reproduce el host; usa wav si tu proveedor lo requiere.",
   "settings.test": "Probar",

@@ -448,6 +448,13 @@ function createSettingsView(rt, deps) {
                         updateSettings((draft) => {
                             draft.speak.format = value;
                         }),
+                }),
+                controls.numberRow(rt, {
+                    id: "voice-speak-cloud-speed",
+                    title: rt.I18n.T("settings.cloudSpeed"),
+                    description: rt.I18n.T("settings.cloudSpeed.description"),
+                    editor: editors.cloudSpeed,
+                    placeholder: "1",
                 })
             );
         }

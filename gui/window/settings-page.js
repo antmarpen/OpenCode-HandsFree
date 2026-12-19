@@ -1,5 +1,6 @@
 const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
+const { normalizeCloudSpeed } = require("../lib/speech-options");
 const { validSilence } = require("../lib/settings");
 
 
@@ -14,6 +15,9 @@ function registerSettingsPage(rt, deps) {
         transcribeURL: rt.ctx.CreateEditor(initial.transcribe.cloudURL),
         speakURL: rt.ctx.CreateEditor(initial.speak.cloudURL),
         speakVoiceCloud: rt.ctx.CreateEditor(initial.speak.cloudVoice),
+        cloudSpeed: rt.ctx.CreateEditor(
+            initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
+        ),
         localRate: rt.ctx.CreateEditor(String(initial.speak.localRate)),
         silence: rt.ctx.CreateEditor(String(initial.conversation.silenceMs)),
         secretTranscribe: rt.ctx.CreateEditor(""),
@@ -92,6 +96,40 @@ function registerSettingsPage(rt, deps) {
     bindNumber(editors.localRate, (draft, value) => {
         draft.speak.localRate = value;
     });
+    const cloudSpeed = editors.cloudSpeed;
+    const resetCloudSpeed = () => {
+        const saved = rt.settings.get().speak.cloudSpeed;
+        const text = saved === null ? "" : String(saved);
+        if (cloudSpeed.Text() !== text) cloudSpeed.SetText(text);
+    };
+    cloudSpeed.Changed.Connect((text) => {
+        const raw = String(text || "").trim();
+        if (raw === "") {
+            if (rt.settings.get().speak.cloudSpeed !== null) {
+                updateSettings((draft) => {
+                    draft.speak.cloudSpeed = null;
+                });
+            }
+            return;
+        }
+        const parsed = Number.parseFloat(raw.replace(",", "."));
+        if (!Number.isFinite(parsed)) return;
+        const speed = normalizeCloudSpeed(parsed);
+        if (speed !== rt.settings.get().speak.cloudSpeed) {
+            updateSettings((draft) => {
+                draft.speak.cloudSpeed = speed;
+            });
+        }
+    });
+    const commitCloudSpeed = () => {
+        resetCloudSpeed();
+        rt.refresh();
+    };
+    resetCloudSpeed();
+    cloudSpeed.FocusChanged.Connect((focused) => {
+        if (!focused) commitCloudSpeed();
+    });
+    cloudSpeed.Submitted.Connect(commitCloudSpeed);
     // A hot reload may retain a partially edited value. Only commit complete
     // silence intervals, so typing "1200" never shortens a live conversation to 400 ms.
     const silence = editors.silence;
