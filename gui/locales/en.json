@@ -92,6 +92,8 @@
   "settings.noModels": "No models found",
   "settings.rate": "Rate",
   "settings.rate.description": "Local speech rate multiplier. 1 is normal, 0.5 is slower and 2 is faster.",
+  "settings.cloudSpeed": "Speed",
+  "settings.cloudSpeed.description": "Optional speed multiplier for cloud speech (0.25 to 4). Leave empty to use the provider default.",
   "settings.format": "Audio format",
   "settings.format.description": "Response format for cloud speech. mp3 is the default because it is smaller and works with the host player; use wav if your provider requires it.",
   "settings.test": "Test",

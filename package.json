@@ -1,6 +1,6 @@
 {
   "name": "opencode-handsfree",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Hands-free voice for OpenCode Desktop: speech-to-text dictation, spoken replies and a conversation loop.",
   "keywords": [
     "opencode",
@@ -43,6 +43,7 @@
   ],
   "scripts": {
     "dev": "node scripts/dev-gui.mjs",
+    "test": "node --test \"tests/*.cjs\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.gui.json && node scripts/check-gui.mjs",
     "check:gui": "node scripts/check-gui.mjs",
     "prepack": "npm run check:gui"

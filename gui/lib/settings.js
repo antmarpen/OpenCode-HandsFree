@@ -1,4 +1,5 @@
 const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
+const { normalizeCloudSpeed, normalizeLocalRate } = require("./speech-options");
 
 const DEFAULT_SETTINGS = {
     controlColor: DEFAULT_CONTROL_COLOR,
@@ -32,6 +33,8 @@ const DEFAULT_SETTINGS = {
         cloudModel: "",
         cloudModelName: "",
         cloudVoice: "alloy",
+        /** Optional cloud speed multiplier; null omits `speed` so the provider default applies. */
+        cloudSpeed: null,
         /** MP3 is much smaller than WAV and supported by the host player and most TTS APIs. */
         format: "mp3",
         provider: "",
@@ -49,6 +52,9 @@ function clone(value) {
 function merge(base, value) {
     if (Array.isArray(base)) {
         return Array.isArray(value) ? value.slice() : base.slice();
+    }
+    if (base === null) {
+        return value === undefined || value === null ? null : value;
     }
     if (isPlain(base)) {
         const out = {};
@@ -78,6 +84,8 @@ function createSettings(Store) {
         const settings = merge(DEFAULT_SETTINGS, value);
         settings.controlColor = normalizeColor(settings.controlColor);
         settings.controlInk = normalizeColor(settings.controlInk, DEFAULT_CONTROL_INK);
+        settings.speak.localRate = normalizeLocalRate(settings.speak.localRate);
+        settings.speak.cloudSpeed = normalizeCloudSpeed(settings.speak.cloudSpeed);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
         }
@@ -85,8 +93,10 @@ function createSettings(Store) {
     }
 
     if (cacheable) {
-        holder.Changed.Connect((value) => {
-            raw = value;
+        // Desktop can emit a change payload that differs from the saved settings.
+        // Read the current snapshot once per change, outside the animation loop.
+        holder.Changed.Connect(() => {
+            raw = holder.Get();
             cached = null;
         });
     }

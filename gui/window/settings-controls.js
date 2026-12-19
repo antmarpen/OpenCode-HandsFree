@@ -31,6 +31,46 @@ function textRow(rt, opts) {
     );
 }
 
+function sliderRow(rt, opts) {
+    return ui.settingsRow(
+        rowProps(opts.id, opts.title, opts.description),
+        ui.row({ key: `${opts.id}-slider-row`, gap: 12, align: "center", shrink: true }, [
+            ui.box({ key: `${opts.id}-slider-box`, w: opts.width || 220, shrink: true }, [
+                ui.slider({
+                    key: `${opts.id}-slider`,
+                    label: opts.title,
+                    value: opts.value,
+                    min: opts.min,
+                    max: opts.max,
+                    step: opts.step,
+                    onChange: (event) =>
+                        opts.onChange(
+                            event && Number.isFinite(event.numberValue)
+                                ? event.numberValue
+                                : event && event.value
+                        ),
+                }),
+            ]),
+            ui.box(
+                {
+                    key: `${opts.id}-field-box`,
+                    w: opts.fieldWidth || 80,
+                    shrink: true,
+                },
+                [
+                    ui.field({
+                        key: `${opts.id}-field`,
+                        editor: opts.editor,
+                        label: opts.title,
+                        placeholder: opts.placeholder || undefined,
+                        w: "full",
+                    }),
+                ]
+            ),
+        ])
+    );
+}
+
 function numberRow(rt, opts) {
     return ui.settingsRow(
         rowProps(opts.id, opts.title, opts.description),
@@ -211,6 +251,7 @@ function secretRow(rt, opts) {
 module.exports = {
     textRow,
     numberRow,
+    sliderRow,
     switchRow,
     colorRow,
     selectRow,
