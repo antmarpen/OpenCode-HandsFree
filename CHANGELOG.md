@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The local speech rate and cloud speech speed settings now use a slider alongside an editable numeric field, with values clamped to 0.25–4 and rounded to two decimals.
+
 ### Fixed
 
 - Settings notifications now read the saved snapshot instead of a transient payload, so switching back to cloud after choosing a provider keeps the selected engine and model.
