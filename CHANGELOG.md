@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- Requires OpenCode Desktop 2.6.4+ and targets plugin contract `1.22`, with authoring declarations from `@opencode/plugin` 2.6.4.
+- Cloud speech ducking now uses `Audio.SetVolume` exclusively (`0.3` while the user talks, back to `1` after silence), removing the temporary `Pause`/`Resume` fallback.
+- The floating voice control now mounts in the contract `1.22` `composer.before` slot above the composer, so it stays centered in the chat column regardless of the navigation sidebar or side panel width.
+- Updated installation and behavior documentation for the published `0.2.0` release lines and the `legacy` npm tag.
+
+### Fixed
+
+- Plugin manifest version now matches the package release (`0.2.1` instead of `0.1.1`).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
@@ -62,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Voice page.
 - Experimental conversation mode with silence-based turn closing and barge-in.
 
-[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/antmarpen/OpenCode-HandsFree/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/antmarpen/OpenCode-HandsFree/releases/tag/v0.1.0

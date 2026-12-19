@@ -11,7 +11,7 @@ npm run build
 ```
 
 - `gui/` is the Psychoscript plugin for OpenCode Desktop 2.6+; it needs no build step. Run `npm run dev` to launch Desktop with `--plugin-dir gui --plugin-hot`, then edit its `.js` files directly: saving reloads the plugin in the open window. `OPENCODE_DESKTOP_BIN` overrides the executable if it is not on `PATH` or in the default Windows install folder.
-- `npm run check:gui` checks the Psychoscript scripts, locale parity and `plugin.toml`; `npm run typecheck` includes `tsc --noEmit -p tsconfig.gui.json` with `checkJs` enabled against the 2.6.0 authoring declarations.
+- `npm run check:gui` checks the Psychoscript scripts, locale parity and `plugin.toml`; `npm run typecheck` includes `tsc --noEmit -p tsconfig.gui.json` with `checkJs` enabled against the 2.6.4 authoring declarations.
 - `npm run watch` / `npm run build` rebuild the legacy Electron/Solid bundle `dist/gui-experimental.cjs` for OpenCode Desktop 2.5.x.
 - Desktop reloads the GUI part after each rebuild/save. When you add or change **Ipc methods** in the legacy plugin, restart OpenCode Desktop so the main process registers the new contract.
 
@@ -51,7 +51,7 @@ The package has two release lines because `./gui-experimental` can only resolve 
 - **`0.2.x` — Desktop 2.6+ (`main`, npm `latest`):** ships the Psychoscript plugin from `gui/` and the legacy bundle in `dist/`; `prepack` verifies both with `npm run build` and `npm run check:gui`.
 - **`0.1.x` — Desktop 2.5.x (`legacy-2.5`, npm `legacy`):** ships the legacy Electron/Solid GUI built to `dist/gui-experimental.cjs`. This branch receives compatibility fixes only.
 
-Publish the 2.6+ line as `0.2.x` (the first release is `0.2.0`); never publish a 2.6+ build under `0.1.x`. When the first `0.2.x` is published, point the `legacy` dist-tag at the latest `0.1.x` release so Desktop 2.5.x keeps a stable install target:
+Publish the 2.6+ line as `0.2.x` (the first release was `0.2.0`); never publish a 2.6+ build under `0.1.x`. Keep the `legacy` dist-tag on the latest `0.1.x` release so Desktop 2.5.x has a stable install target:
 
 ```sh
 npm dist-tag add opencode-handsfree@0.1.1 legacy

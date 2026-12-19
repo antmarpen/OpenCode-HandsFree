@@ -1,6 +1,6 @@
 {
   "name": "opencode-handsfree",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Hands-free voice for OpenCode Desktop: speech-to-text dictation, spoken replies and a conversation loop.",
   "keywords": [
     "opencode",
@@ -51,7 +51,7 @@
     "prepack": "npm run build && npm run check:gui"
   },
   "peerDependencies": {
-    "@opencode/plugin": ">=2.6.0 <3",
+    "@opencode/plugin": ">=2.6.4 <3",
     "effect": ">=4.0.0 <5",
     "solid-js": ">=1.9.0"
   },
@@ -68,7 +68,7 @@
   },
   "devDependencies": {
     "@opencode/plugin": "2.5.1",
-    "@opencode/plugin-gui-types": "npm:@opencode/plugin@2.6.0",
+    "@opencode/plugin-gui-types": "npm:@opencode/plugin@2.6.4",
     "@types/node": "^26.6.6",
     "effect": "^4.1.0",
     "electron": "^45.4.1",
