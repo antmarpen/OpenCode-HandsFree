@@ -23,6 +23,7 @@ const {
     MIN_RATE,
     MAX_RATE,
     clampRate,
+    snapRate,
     normalizeLocalRate,
     normalizeCloudSpeed,
 } = load("gui/lib/speech-options.js");
@@ -37,6 +38,9 @@ test("clamps local rate and cloud speed to the provider range", () => {
     assert.equal(clampRate(8), 4);
     assert.equal(clampRate(0), null);
     assert.equal(clampRate("fast"), null);
+    assert.equal(snapRate(0.30000000000000004), 0.3);
+    assert.equal(snapRate(9), 4);
+    assert.equal(snapRate(0), null);
     assert.equal(normalizeLocalRate("bad"), 1);
     assert.equal(normalizeLocalRate(0), 1);
     assert.equal(normalizeLocalRate(0.1), 0.25);
@@ -49,6 +53,7 @@ test("cloud speed is optional and empty values stay unset", () => {
     assert.equal(normalizeCloudSpeed("   "), null);
     assert.equal(normalizeCloudSpeed("invalid"), null);
     assert.equal(normalizeCloudSpeed("1,5"), 1.5);
+    assert.equal(normalizeCloudSpeed("1,234"), 1.23);
     assert.equal(normalizeCloudSpeed(9), 4);
     assert.equal(normalizeCloudSpeed(0.1), 0.25);
 });

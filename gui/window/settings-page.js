@@ -1,6 +1,6 @@
 const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
-const { normalizeCloudSpeed } = require("../lib/speech-options");
+const { normalizeCloudSpeed, normalizeLocalRate, snapRate } = require("../lib/speech-options");
 const { validSilence } = require("../lib/settings");
 
 
@@ -63,19 +63,6 @@ function registerSettingsPage(rt, deps) {
         editor.Submitted.Connect(commit);
     }
 
-    function bindNumber(editor, apply) {
-        editor.Changed.Connect((text) => {
-            const parsed = Number.parseFloat(String(text || "").replace(",", "."));
-            if (!Number.isFinite(parsed)) return;
-            rt.settings.update((draft) => apply(draft, parsed));
-        });
-        const commit = () => rt.refresh();
-        editor.FocusChanged.Connect((focused) => {
-            if (focused === false) commit();
-        });
-        editor.Submitted.Connect(commit);
-    }
-
     bindText(editors.binary, (draft, text) => {
         draft.transcribe.localBinary = text;
     });
@@ -94,9 +81,37 @@ function registerSettingsPage(rt, deps) {
     bindText(editors.speakVoiceCloud, (draft, text) => {
         draft.speak.cloudVoice = text;
     });
-    bindNumber(editors.localRate, (draft, value) => {
-        draft.speak.localRate = value;
+    const localRate = editors.localRate;
+    const parseRate = (text) =>
+        snapRate(Number.parseFloat(String(text || "").replace(",", ".")));
+    const resetLocalRate = () => {
+        const text = String(normalizeLocalRate(rt.settings.get().speak.localRate));
+        if (localRate.Text() !== text) localRate.SetText(text);
+    };
+    localRate.Changed.Connect((text) => {
+        const rate = parseRate(text);
+        if (rate === null) return;
+        if (rate !== rt.settings.get().speak.localRate) {
+            updateSettings((draft) => {
+                draft.speak.localRate = rate;
+            });
+        }
     });
+    const commitLocalRate = () => {
+        const rate = parseRate(localRate.Text());
+        if (rate !== null && rate !== rt.settings.get().speak.localRate) {
+            updateSettings((draft) => {
+                draft.speak.localRate = rate;
+            });
+        }
+        resetLocalRate();
+        rt.refresh();
+    };
+    resetLocalRate();
+    localRate.FocusChanged.Connect((focused) => {
+        if (!focused) commitLocalRate();
+    });
+    localRate.Submitted.Connect(commitLocalRate);
     const cloudSpeed = editors.cloudSpeed;
     const resetCloudSpeed = () => {
         const saved = rt.settings.get().speak.cloudSpeed;

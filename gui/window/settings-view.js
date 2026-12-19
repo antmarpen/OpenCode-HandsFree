@@ -1,7 +1,16 @@
 const ui = require("@opencode/ui");
 const controls = require("./settings-controls");
 const { renderControlPreview } = require("./control-preview");
-const { formatOptions, normalizeFormat } = require("../lib/speech-options");
+const {
+    MIN_RATE,
+    MAX_RATE,
+    RATE_STEP,
+    formatOptions,
+    normalizeFormat,
+    normalizeLocalRate,
+    normalizeCloudSpeed,
+    snapRate,
+} = require("../lib/speech-options");
 const { COLOR_PRESETS, INK_PRESETS, normalizeColor } = require("../lib/control-color");
 
 /** @type {UiTextProps} */
@@ -122,6 +131,18 @@ function createSettingsView(rt, deps) {
         updateSettings((draft) => {
             draft.speak.localVoice = value;
         });
+    }
+
+    function setSliderValue(field, editor, value) {
+        const rate = snapRate(value);
+        if (rate === null) return;
+        if (rate !== rt.settings.get().speak[field]) {
+            updateSettings((draft) => {
+                draft.speak[field] = rate;
+            });
+        }
+        const text = String(rate);
+        if (editor.Text() !== text) editor.SetText(text);
     }
 
     async function pickFromList(title, options, value) {
@@ -374,12 +395,18 @@ function createSettingsView(rt, deps) {
                         options: state.voiceOptions,
                         onOpen: () => openVoicePicker(),
                     }),
-                    controls.numberRow(rt, {
+                    controls.sliderRow(rt, {
                         id: "voice-speak-rate",
                         title: rt.I18n.T("settings.rate"),
                         description: rt.I18n.T("settings.rate.description"),
                         editor: editors.localRate,
+                        value: normalizeLocalRate(s.speak.localRate),
+                        min: MIN_RATE,
+                        max: MAX_RATE,
+                        step: RATE_STEP,
                         placeholder: "1",
+                        onChange: (value) =>
+                            setSliderValue("localRate", editors.localRate, value),
                     })
                 );
             }
@@ -449,12 +476,18 @@ function createSettingsView(rt, deps) {
                             draft.speak.format = value;
                         }),
                 }),
-                controls.numberRow(rt, {
+                controls.sliderRow(rt, {
                     id: "voice-speak-cloud-speed",
                     title: rt.I18n.T("settings.cloudSpeed"),
                     description: rt.I18n.T("settings.cloudSpeed.description"),
                     editor: editors.cloudSpeed,
+                    value: normalizeCloudSpeed(s.speak.cloudSpeed) ?? 1,
+                    min: MIN_RATE,
+                    max: MAX_RATE,
+                    step: RATE_STEP,
                     placeholder: "1",
+                    onChange: (value) =>
+                        setSliderValue("cloudSpeed", editors.cloudSpeed, value),
                 })
             );
         }

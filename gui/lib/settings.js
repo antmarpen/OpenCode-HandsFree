@@ -1,5 +1,5 @@
 const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
-const { normalizeCloudSpeed } = require("./speech-options");
+const { normalizeCloudSpeed, normalizeLocalRate } = require("./speech-options");
 
 const DEFAULT_SETTINGS = {
     controlColor: DEFAULT_CONTROL_COLOR,
@@ -84,6 +84,7 @@ function createSettings(Store) {
         const settings = merge(DEFAULT_SETTINGS, value);
         settings.controlColor = normalizeColor(settings.controlColor);
         settings.controlInk = normalizeColor(settings.controlInk, DEFAULT_CONTROL_INK);
+        settings.speak.localRate = normalizeLocalRate(settings.speak.localRate);
         settings.speak.cloudSpeed = normalizeCloudSpeed(settings.speak.cloudSpeed);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
