@@ -1,13 +1,37 @@
-const { inspect } = require("../lib/wav");
+const { inspect, scanPeak } = require("../lib/wav");
 const { trimTurn } = require("../lib/turn-audio");
 const { readFlags } = require("../lib/flags");
 const { resolveTarget } = require("../lib/target");
 const { createTurnQueue } = require("../lib/turn-queue");
+const { yieldToHost } = require("../lib/cooperate");
 
 const MIN_SECONDS = 0.4;
 const MIN_PEAK = 0.001;
 const MANUAL_MAX_SECONDS = 120;
 const CONVERSATION_MAX_SECONDS = 300;
+/** Bytes scanned per slice: about 4 s of 16 kHz mono 16-bit audio, well inside the host budget. */
+const AUDIO_SCAN_CHUNK_BYTES = 128000;
+
+/**
+ * Inspects a WAV without a long synchronous peak scan. Each slice yields to the
+ * host, because the Psychoscript VM aborts a run that stays busy past 250 ms.
+ * Returns null when the capture was cancelled while the scan was yielding.
+ */
+async function inspectAudio(audio, cancelled) {
+    const info = inspect(audio, false);
+    if (!info.valid || (info.bitsPerSample !== 16 && info.bitsPerSample !== 8)) {
+        return { ...info, peak: 0 };
+    }
+    let peak = 0;
+    for (let offset = 0; offset < info.dataLength; offset += AUDIO_SCAN_CHUNK_BYTES) {
+        if (cancelled()) return null;
+        const end = Math.min(info.dataLength, offset + AUDIO_SCAN_CHUNK_BYTES);
+        peak = Math.max(peak, scanPeak(audio, info, offset, end));
+        if (end < info.dataLength) await yieldToHost();
+    }
+    if (cancelled()) return null;
+    return { ...info, peak };
+}
 
 /**
  * Owns the microphone capture for one window: manual dictation and the conversation loop's
@@ -242,7 +266,8 @@ function createDictation(rt, deps) {
                 return;
             }
 
-            const stats = inspect(audio);
+            const stats = await inspectAudio(audio, () => gen !== generation);
+            if (!stats || gen !== generation) return;
             if (stats.duration < MIN_SECONDS) {
                 if (!quiet) rt.Toast.Info(rt.I18n.T("status.noSpeech"));
                 return;

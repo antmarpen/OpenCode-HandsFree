@@ -1,6 +1,21 @@
 const { encodeBase64 } = require("../lib/base64");
+const { yieldToHost } = require("../lib/cooperate");
 
 const TIMEOUT_SECONDS = 180;
+/** Multiple of 3 bytes so each chunk is encoded independently without padding. */
+const BASE64_CHUNK_BYTES = 48000;
+
+/** Encodes the WAV for stdin in slices so long captures never block the VM. */
+async function encodeStdin(audio) {
+    if (!audio || audio.length === 0) return "";
+    const parts = [];
+    for (let from = 0; from < audio.length; from += BASE64_CHUNK_BYTES) {
+        const to = Math.min(audio.length, from + BASE64_CHUNK_BYTES);
+        parts.push(encodeBase64(audio, from, to));
+        if (to < audio.length) await yieldToHost();
+    }
+    return parts.join("");
+}
 
 function windowsScript() {
     return [
@@ -78,7 +93,7 @@ async function transcribeLocal(rt, audio, input) {
 
     const output = await rt.Process.RunAsync({
         ...spec,
-        stdin: encodeBase64(audio),
+        stdin: await encodeStdin(audio),
         timeout: TIMEOUT_SECONDS,
         encoding: "utf8",
     });
