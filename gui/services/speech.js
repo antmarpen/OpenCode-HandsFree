@@ -27,10 +27,45 @@ function createSpeech(rt, credentials) {
     let hushed = "";
     let currentID = "";
     let volume = 1;
+    /** Active cloud clip, so the pause fallback does not touch a stale clip. */
+    let activeClip = null;
+    /** Runtime check until the host type declarations include `Audio.SetVolume`. */
+    let liveVolume = typeof rt.Audio.SetVolume === "function";
 
+    function clampVolume(value) {
+        return Math.max(0, Math.min(1, value));
+    }
+
+    /**
+     * Applies the gain to the active clip when the host exposes live volume. Returns false
+     * when ducking must fall back to pausing the clip (older hosts or a failing call).
+     */
     function setLiveVolume(value) {
-        volume = Math.max(0, Math.min(1, value));
-        rt.Audio.SetVolume(volume);
+        volume = clampVolume(value);
+        if (!liveVolume) return false;
+        try {
+            rt.Audio.SetVolume(volume);
+            return true;
+        } catch {
+            liveVolume = false;
+            return false;
+        }
+    }
+
+    function pauseClip(clip) {
+        if (!clip || clip.paused) return;
+        clip.paused = true;
+        try {
+            rt.Audio.Pause();
+        } catch {}
+    }
+
+    function resumeClip(clip) {
+        if (!clip || !clip.paused) return;
+        clip.paused = false;
+        try {
+            rt.Audio.Resume();
+        } catch {}
     }
 
     function setSpeaking(value) {
@@ -96,9 +131,18 @@ function createSpeech(rt, credentials) {
                 if (index + 1 < parts.length) {
                     nextChunk = requestChunk(parts[index + 1]);
                 }
-                const completed = await rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
-                    volume,
-                });
+                const clip = { paused: false };
+                activeClip = clip;
+                let completed = false;
+                try {
+                    const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
+                        volume: liveVolume ? volume : 1,
+                    });
+                    if (!liveVolume && volume < 1) pauseClip(clip);
+                    completed = await playback;
+                } finally {
+                    if (activeClip === clip) activeClip = null;
+                }
                 if (ticket !== generation) return;
                 if (!completed) return;
                 if (index + 1 < parts.length) {
@@ -136,12 +180,16 @@ function createSpeech(rt, credentials) {
 
     /** Lowers the reply while the user talks, so it does not cover their voice. */
     function duck() {
-        setLiveVolume(DUCKED_VOLUME);
+        if (setLiveVolume(DUCKED_VOLUME)) return;
+        // Fallback for hosts whose clip backend has no live gain control: pause the active clip
+        // so the reply still gets out of the user's way on the first sound.
+        pauseClip(activeClip);
     }
 
     /** Puts the reply back to its volume, when the sound was a cough. */
     function restore() {
-        setLiveVolume(1);
+        if (setLiveVolume(1)) return;
+        resumeClip(activeClip);
     }
 
     function cancel() {
@@ -154,6 +202,7 @@ function createSpeech(rt, credentials) {
         lastError = "";
         currentID = "";
         volume = 1;
+        activeClip = null;
         rt.Audio.Stop();
         rt.Audio.StopSpeaking();
         setSpeaking(false);

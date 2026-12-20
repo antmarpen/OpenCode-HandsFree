@@ -138,7 +138,7 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 ### Conversation mode
 
 - It drives the microphone, the assistant turn and the playback as a single loop. While it is on, the input and output switches stay locked together.
-- While a reply is being read, a short sound such as a cough lowers cloud playback to 30% with the host `Audio.SetVolume` method and restores full volume after about 700 ms of silence; sustained voice (about 600 ms voiced) stops playback and continues your turn. Local OS speech (`SpeakAsync`) cannot be ducked, so barge-in still stops it.
+- While a reply is being read, a short sound such as a cough lowers cloud playback to 30% with the host `Audio.SetVolume` method and restores full volume after about 700 ms of silence; sustained voice (about 600 ms voiced) stops playback and continues your turn. On hosts without live clip volume (or when the call fails) the active clip is paused and resumed instead. Local OS speech (`SpeakAsync`) cannot be ducked, so barge-in still stops it.
 - A reply that becomes ready while you are already talking waits in memory and is read once you stop, so it never covers your voice.
 - While a reply plays, the floating control switches to its stop-speaking pill.
 - `Escape`, `/voice off`, or pressing the pill again stops the loop and leaves the mode ready to start over.
@@ -218,7 +218,7 @@ The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edi
 - Text cleanup and chunking live in `gui/lib/text.js`: Markdown/URLs are cleaned, inline code is kept, code blocks are skipped, and sentences are chunked at about 600 characters.
 - Dictation does not stop on a pause: press the shortcut or the microphone again to stop and transcribe. A silent capture is reported differently from "no voice detected".
 - In 2.6+, cloud output is played through the host player. If the provider answers with JSON or text instead of audio, the plugin reports a playable-audio error.
-- Conversation ducking applies to cloud speech only and uses the host `Audio.SetVolume` method; sustained voice still stops playback. The host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control, so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
+- Conversation ducking applies to cloud speech only and uses the host `Audio.SetVolume` method with a pause/resume fallback when live volume is unavailable; sustained voice still stops playback. The host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control, so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
 - Disable the whole plugin in **Settings > Extensions > Plugins**, or remove its entry from the config.
 - Logs: OpenCode Desktop plugin console and `~/.local/share/opencode/log/opencode.log`.
 
@@ -229,7 +229,7 @@ The cloud path assumes the OpenAI `/audio/transcriptions` and `/audio/speech` co
 ## Limitations
 
 - The 2.6+ GUI plugin API is experimental and may change between releases.
-- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+); local OS voices (`SpeakAsync`) only support barge-in.
+- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+) when available, otherwise it pauses and resumes the active clip; local OS voices (`SpeakAsync`) only support barge-in.
 - The host `Audio.PlayBytesAsync` implementation stages bytes in its own temporary media file on macOS/Windows because Rune's player needs a file path; the plugin does not manage that file and has no API to stream the bytes without it.
 - Local whisper.cpp still needs a temporary input WAV because the CLI takes a file path and the host `Process` stdin is text-only; eliminating that file would require a host temp-file or binary-stdin API.
 - The host capture API returns one buffer per stop and caps a capture (120 s manual, 300 s conversation); the conversation loop restarts captures between turns.
