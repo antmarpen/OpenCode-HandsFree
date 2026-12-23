@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
 ### Fixed
 
 - Windows local dictation no longer aborts when whisper.cpp writes CPU backend diagnostics to stderr; the process exit code still reports failures, and UTF-8 output keeps non-Latin transcripts such as Russian intact.
