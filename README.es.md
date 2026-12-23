@@ -30,7 +30,7 @@ El plugin sigue Versionado Semántico y mantiene dos líneas de versión mientra
 
 | Línea | OpenCode Desktop | Rama | Tag de npm | Instalación |
 | --- | --- | --- | --- | --- |
-| `0.2.x` (actual) | 2.6.4+ | `main` | `latest` | `opencode plugin add opencode-handsfree` |
+| `0.2.x` (actual) | 2.6.4+ | `main` | `latest` | `opencode plugin add opencode-handsfree@latest` |
 | `0.1.x` (mantenimiento) | 2.5.x | `legacy-2.5` | `legacy` | `opencode plugin add opencode-handsfree@legacy` |
 
 - El salto de `0.1.x` a `0.2.x` corresponde al cambio de formato de plugin: Desktop 2.5.x carga el bundle legacy Electron/Solid, mientras que Desktop 2.6.4+ carga el plugin Psychoscript desde `gui/` (`plugin.toml`). Una sola versión de npm no puede exponer ambos formatos porque `./gui-experimental` solo puede resolver a un destino.
@@ -58,8 +58,10 @@ La línea legacy `0.1.x` (Desktop 2.5.x) vive en la rama `legacy-2.5` y se publi
 El plugin Psychoscript es JavaScript plano y no necesita compilación en tu máquina.
 
 ```sh
-opencode plugin add opencode-handsfree
+opencode plugin add opencode-handsfree@latest
 ```
+
+Usa `@latest` para que OpenCode siga las nuevas versiones de npm, compruebe si hay actualizaciones al arrancar y aproximadamente cada 24 horas, y recargue el plugin automáticamente. Fija una versión concreta si prefieres actualizar a mano.
 
 OpenCode Desktop 2.6.4+ muestra un aviso de confianza con las capacidades del plugin; elige **Enable**. Si cambian los archivos del plugin vuelve a preguntar. También carga plugins copiados en la carpeta de datos de Rune (`%APPDATA%\rune-opencode\plugins\opencode-handsfree` en Windows) o pasados con `opencode-desktop --plugin-dir <carpeta>`.
 
@@ -74,7 +76,7 @@ O añádelo al array `plugins` de tu `opencode.jsonc` **global** (normalmente `%
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-handsfree"]
+  "plugins": ["opencode-handsfree@latest"]
 }
 ```
 
