@@ -10,8 +10,10 @@ const { createOrbPixels, renderOrb } = require("../lib/orb-render");
 const { renderControl, WAVE_BARS } = require("./control-pill");
 
 const TICK_MS = 16;
-const ORB_SIZE = 64;
-const ORB_FRAME_MS = 24;
+// The orb is drawn in JS, so keep each frame small and leisurely: the Psychoscript
+// VM aborts a run that stays busy past 250 ms without awaiting.
+const ORB_SIZE = 32;
+const ORB_FRAME_MS = 50;
 const STATE_WIDTH = {
     idle: 44,
     armed: 44,

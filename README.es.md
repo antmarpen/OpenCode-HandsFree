@@ -30,7 +30,7 @@ El plugin sigue Versionado Semántico y mantiene dos líneas de versión mientra
 
 | Línea | OpenCode Desktop | Rama | Tag de npm | Instalación |
 | --- | --- | --- | --- | --- |
-| `0.2.x` (actual) | 2.6.4+ | `main` | `latest` | `opencode plugin add opencode-handsfree` |
+| `0.2.x` (actual) | 2.6.4+ | `main` | `latest` | `opencode plugin add opencode-handsfree@latest` |
 | `0.1.x` (mantenimiento) | 2.5.x | `legacy-2.5` | `legacy` | `opencode plugin add opencode-handsfree@legacy` |
 
 - El salto de `0.1.x` a `0.2.x` corresponde al cambio de formato de plugin: Desktop 2.5.x carga el bundle legacy Electron/Solid, mientras que Desktop 2.6.4+ carga el plugin Psychoscript desde `gui/` (`plugin.toml`). Una sola versión de npm no puede exponer ambos formatos porque `./gui-experimental` solo puede resolver a un destino.
@@ -58,8 +58,10 @@ La línea legacy `0.1.x` (Desktop 2.5.x) vive en la rama `legacy-2.5` y se publi
 El plugin Psychoscript es JavaScript plano y no necesita compilación en tu máquina.
 
 ```sh
-opencode plugin add opencode-handsfree
+opencode plugin add opencode-handsfree@latest
 ```
+
+Usa `@latest` para que OpenCode siga las nuevas versiones de npm, compruebe si hay actualizaciones al arrancar y aproximadamente cada 24 horas, y recargue el plugin automáticamente. Fija una versión concreta si prefieres actualizar a mano.
 
 OpenCode Desktop 2.6.4+ muestra un aviso de confianza con las capacidades del plugin; elige **Enable**. Si cambian los archivos del plugin vuelve a preguntar. También carga plugins copiados en la carpeta de datos de Rune (`%APPDATA%\rune-opencode\plugins\opencode-handsfree` en Windows) o pasados con `opencode-desktop --plugin-dir <carpeta>`.
 
@@ -74,7 +76,7 @@ O añádelo al array `plugins` de tu `opencode.jsonc` **global** (normalmente `%
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-handsfree"]
+  "plugins": ["opencode-handsfree@latest"]
 }
 ```
 
@@ -138,7 +140,7 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 ### Modo conversación
 
 - Lleva el micrófono, el turno del asistente y la reproducción como un solo ciclo. Mientras está activo, los interruptores de entrada y salida quedan bloqueados juntos.
-- Mientras se lee una respuesta, un sonido breve como una tos baja la reproducción cloud al 30% con el método `Audio.SetVolume` del host y devuelve el volumen normal tras unos 700 ms de silencio; si la voz se mantiene (unos 600 ms con voz), se detiene la reproducción y continúa tu turno. La voz local del sistema (`SpeakAsync`) no se puede bajar de volumen, así que ahí solo aplica el corte por interrupción.
+- Mientras se lee una respuesta, un sonido breve como una tos baja la reproducción cloud al 30% con el método `Audio.SetVolume` del host y devuelve el volumen normal tras unos 700 ms de silencio; si la voz se mantiene (unos 600 ms con voz), se detiene la reproducción y continúa tu turno. En hosts sin volumen en vivo para el clip (o si la llamada falla) el clip activo se pausa y se reanuda en su lugar. La voz local del sistema (`SpeakAsync`) no se puede bajar de volumen, así que ahí solo aplica el corte por interrupción.
 - Una respuesta que llega mientras ya estás hablando espera en memoria y se lee cuando callas, para no tapar tu voz.
 - Mientras suena una respuesta, el control flotante cambia a su píldora de detener voz.
 - `Escape`, `/voice off` o volver a pulsar la píldora detiene el ciclo y deja el modo listo para volver a empezar.
@@ -218,7 +220,7 @@ El plugin Psychoscript en `gui/` no necesita compilación: ejecuta `npm run dev`
 - La limpieza y troceado del texto vive en `gui/lib/text.js`: se limpia Markdown/URLs, se conserva el código en línea, se omiten los bloques de código y se trocea en frases de unos 600 caracteres.
 - El dictado no se detiene solo al hacer una pausa: hay que volver a pulsar el atajo o el micrófono. Una captura silenciosa se avisa de forma distinta a «no se ha detectado voz».
 - En 2.6+ la salida en la nube se reproduce con el reproductor del host. Si el proveedor responde con JSON o texto en vez de audio, el plugin informa de un error de audio no reproducible.
-- El ducking en conversación solo se aplica a la voz cloud y usa el método `Audio.SetVolume` del host; la voz sostenida sigue deteniendo la reproducción. La API de captura del host no aplica cancelación de eco, supresión de ruido ni ganancia automática, así que una tos o el sonido de los altavoces se pueden detectar más fácilmente; se recomiendan auriculares en modo conversación.
+- El ducking en conversación solo se aplica a la voz cloud y usa el método `Audio.SetVolume` del host con un fallback de pausa/reanudación cuando no hay volumen en vivo; la voz sostenida sigue deteniendo la reproducción. La API de captura del host no aplica cancelación de eco, supresión de ruido ni ganancia automática, así que una tos o el sonido de los altavoces se pueden detectar más fácilmente; se recomiendan auriculares en modo conversación.
 - Para desactivar el plugin entero: **Settings > Extensions > Plugins**, o quita su entrada de la configuración.
 - Logs: consola de plugins de OpenCode Desktop y `~/.local/share/opencode/log/opencode.log`.
 
@@ -229,7 +231,7 @@ La ruta en la nube asume el contrato de OpenAI `/audio/transcriptions` y `/audio
 ## Limitaciones
 
 - La API de plugins GUI de 2.6+ es experimental y puede cambiar entre versiones.
-- OpenCode 2.6+ todavía no permite elegir el dispositivo de salida, así que la reproducción usa la salida predeterminada del sistema; la selección de salida queda pendiente de una API `Audio` del host. El ducking a mitad de reproducción para voz cloud usa el método `Audio.SetVolume` del host (contrato 1.22, Desktop 2.6.4+); las voces locales del sistema (`SpeakAsync`) solo admiten corte por interrupción.
+- OpenCode 2.6+ todavía no permite elegir el dispositivo de salida, así que la reproducción usa la salida predeterminada del sistema; la selección de salida queda pendiente de una API `Audio` del host. El ducking a mitad de reproducción para voz cloud usa el método `Audio.SetVolume` del host (contrato 1.22, Desktop 2.6.4+) cuando está disponible; si no, pausa y reanuda el clip activo. Las voces locales del sistema (`SpeakAsync`) solo admiten corte por interrupción.
 - La implementación del host `Audio.PlayBytesAsync` aloja los bytes en su propio fichero multimedia temporal en macOS/Windows porque el reproductor de Rune necesita una ruta; el plugin no gestiona ese fichero y no tiene API para reproducir los bytes sin él.
 - whisper.cpp local todavía necesita un WAV de entrada temporal porque la CLI recibe una ruta y la entrada estándar de `Process` del host es solo texto; eliminarlo requeriría una API del host de ficheros temporales o de stdin binario.
 - La API de captura del host devuelve un buffer por parada y limita la captura (120 s manual, 300 s conversación); el bucle de conversación reinicia capturas entre turnos.

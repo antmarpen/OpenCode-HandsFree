@@ -1,19 +1,51 @@
 const { encodeBase64 } = require("../lib/base64");
+const { yieldToHost } = require("../lib/cooperate");
 
 const TIMEOUT_SECONDS = 180;
+/** Multiple of 3 bytes so each chunk is encoded independently without padding. */
+const BASE64_CHUNK_BYTES = 48000;
+
+/** Encodes the WAV for stdin in slices so long captures never block the VM. */
+async function encodeStdin(audio) {
+    if (!audio || audio.length === 0) return "";
+    const parts = [];
+    for (let from = 0; from < audio.length; from += BASE64_CHUNK_BYTES) {
+        const to = Math.min(audio.length, from + BASE64_CHUNK_BYTES);
+        parts.push(encodeBase64(audio, from, to));
+        if (to < audio.length) await yieldToHost();
+    }
+    return parts.join("");
+}
 
 function windowsScript() {
     return [
         "$ErrorActionPreference='Stop'",
+        "$utf8=New-Object System.Text.UTF8Encoding($false)",
+        "function Quote-Arg([string]$value) {",
+        "  return '\"' + ($value -replace '(\\\\*)\"','$1$1\\\"' -replace '(\\\\+)$','$1$1') + '\"'",
+        "}",
+        "function Write-Utf8([System.IO.Stream]$stream,[string]$text) {",
+        "  $data=$utf8.GetBytes($text)",
+        "  $stream.Write($data,0,$data.Length)",
+        "  $stream.Flush()",
+        "}",
         "$bytes=[Convert]::FromBase64String([Console]::In.ReadToEnd())",
         "[IO.File]::WriteAllBytes($env:HF_WAV,$bytes)",
+        "$outPath=\"$env:HF_BASE.out\"",
+        "$errPath=\"$env:HF_BASE.err\"",
         "try {",
-        "  $out = & $env:HF_BINARY -m $env:HF_MODEL -f $env:HF_WAV -l $env:HF_LANG -nt -otxt -of $env:HF_BASE 2>&1",
-        "  if ($LASTEXITCODE -ne 0) { [Console]::Error.WriteLine(($out | Out-String)); exit $LASTEXITCODE }",
-        "  if (Test-Path -LiteralPath $env:HF_TXT) { [Console]::Out.Write([IO.File]::ReadAllText($env:HF_TXT)) }",
+        "  $argList=@('-m',$env:HF_MODEL,'-f',$env:HF_WAV,'-l',$env:HF_LANG,'-nt','-otxt','-of',$env:HF_BASE) | ForEach-Object { Quote-Arg $_ }",
+        "  $proc=Start-Process -FilePath $env:HF_BINARY -ArgumentList $argList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath",
+        "  if ($proc.ExitCode -ne 0) {",
+        "    $detail=''",
+        "    if (Test-Path -LiteralPath $errPath) { $detail=[IO.File]::ReadAllText($errPath,$utf8) }",
+        "    if (-not $detail -and (Test-Path -LiteralPath $outPath)) { $detail=[IO.File]::ReadAllText($outPath,$utf8) }",
+        "    if ($detail) { Write-Utf8 ([Console]::OpenStandardError()) $detail }",
+        "    exit $proc.ExitCode",
+        "  }",
+        "  if (Test-Path -LiteralPath $env:HF_TXT) { Write-Utf8 ([Console]::OpenStandardOutput()) ([IO.File]::ReadAllText($env:HF_TXT,$utf8)) }",
         "} finally {",
-        "  Remove-Item -LiteralPath $env:HF_WAV -Force -ErrorAction SilentlyContinue",
-        "  Remove-Item -LiteralPath $env:HF_TXT -Force -ErrorAction SilentlyContinue",
+        "  Remove-Item -LiteralPath $env:HF_WAV,$env:HF_TXT,$outPath,$errPath -Force -ErrorAction SilentlyContinue",
         "}",
     ].join("\n");
 }
@@ -78,7 +110,7 @@ async function transcribeLocal(rt, audio, input) {
 
     const output = await rt.Process.RunAsync({
         ...spec,
-        stdin: encodeBase64(audio),
+        stdin: await encodeStdin(audio),
         timeout: TIMEOUT_SECONDS,
         encoding: "utf8",
     });

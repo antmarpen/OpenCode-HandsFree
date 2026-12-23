@@ -6,21 +6,29 @@ for (let i = 0; i < ALPHABET.length; i++) {
     LOOKUP[ALPHABET.charCodeAt(i)] = i;
 }
 
-function encodeBase64(bytes) {
+/**
+ * Encodes `[from, to)` as base64. Chunked callers keep `from` aligned to 3 bytes
+ * so only the final chunk adds padding and the joined result is identical.
+ */
+function encodeBase64(bytes, from = 0, to = bytes ? bytes.length : 0) {
     if (!bytes || bytes.length === 0) {
         return "";
     }
+    const start = Math.max(0, Math.min(bytes.length, from));
+    const end = Math.max(start, Math.min(bytes.length, to));
+    if (start >= end) {
+        return "";
+    }
     let out = "";
-    const length = bytes.length;
-    for (let i = 0; i < length; i += 3) {
+    for (let i = start; i < end; i += 3) {
         const a = bytes[i];
-        const b = i + 1 < length ? bytes[i + 1] : 0;
-        const c = i + 2 < length ? bytes[i + 2] : 0;
+        const b = i + 1 < end ? bytes[i + 1] : 0;
+        const c = i + 2 < end ? bytes[i + 2] : 0;
         const triple = (a << 16) | (b << 8) | c;
         out += ALPHABET[(triple >> 18) & 63];
         out += ALPHABET[(triple >> 12) & 63];
-        out += i + 1 < length ? ALPHABET[(triple >> 6) & 63] : "=";
-        out += i + 2 < length ? ALPHABET[triple & 63] : "=";
+        out += i + 1 < end ? ALPHABET[(triple >> 6) & 63] : "=";
+        out += i + 2 < end ? ALPHABET[triple & 63] : "=";
     }
     return out;
 }

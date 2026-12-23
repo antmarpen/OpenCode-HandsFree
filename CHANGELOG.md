@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows local dictation no longer aborts when whisper.cpp writes CPU backend diagnostics to stderr; the process exit code still reports failures, and UTF-8 output keeps non-Latin transcripts such as Russian intact.
+- Long conversation turns no longer stop or lose their audio when the host's cooperative watchdog aborts a run that stays busy past 250 ms: WAV peak scanning and local-transcription base64 encoding now yield to the host in slices, and the listening orb draws a smaller buffer at a lighter frame rate.
+- Cloud reply ducking now falls back to pausing and resuming the active clip when the host does not expose `Audio.SetVolume` or the call fails, so the initial duck and barge-in keep working instead of throwing from the conversation loop.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

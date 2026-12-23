@@ -8,7 +8,31 @@ function ascii(view, offset, length) {
     return out;
 }
 
-function inspect(bytes, scanPeak = true) {
+/** Scans the peak of a byte range inside the data chunk, for chunked inspection. */
+function scanPeak(bytes, info, from = 0, to = info ? info.dataLength : 0) {
+    if (!bytes || !info || !info.valid) return 0;
+    if (info.bitsPerSample !== 16 && info.bitsPerSample !== 8) return 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const start = info.dataOffset + Math.max(0, Math.floor(from));
+    const limit = info.dataOffset + Math.min(info.dataLength, Math.max(0, Math.floor(to)));
+    if (limit <= start) return 0;
+    let peak = 0;
+    if (info.bitsPerSample === 16) {
+        const end = start + Math.floor((limit - start) / 2) * 2;
+        for (let position = start; position < end; position += 2) {
+            const sample = Math.abs(view.getInt16(position, true));
+            if (sample > peak) peak = sample;
+        }
+        return peak / 32768;
+    }
+    for (let position = start; position < limit; position++) {
+        const sample = Math.abs(view.getInt8(position));
+        if (sample > peak) peak = sample;
+    }
+    return peak / 128;
+}
+
+function inspect(bytes, scanPeakEnabled = true) {
     if (!bytes || bytes.byteLength < 44) {
         return { valid: false, duration: 0, peak: 0 };
     }
@@ -46,21 +70,7 @@ function inspect(bytes, scanPeak = true) {
     const blockAlign = Math.max(1, channels * bytesPerSample);
     const frames = Math.floor(dataLength / blockAlign);
     const duration = frames / sampleRate;
-    let peak = 0;
-    if (scanPeak && bitsPerSample === 16) {
-        for (let position = dataOffset; position + 1 < dataOffset + dataLength; position += 2) {
-            const sample = Math.abs(view.getInt16(position, true));
-            if (sample > peak) peak = sample;
-        }
-        peak = peak / 32768;
-    } else if (scanPeak && bitsPerSample === 8) {
-        for (let position = dataOffset; position < dataOffset + dataLength; position++) {
-            const sample = Math.abs(view.getInt8(position));
-            if (sample > peak) peak = sample;
-        }
-        peak = peak / 128;
-    }
-    return {
+    const info = {
         valid: true,
         audioFormat,
         channels,
@@ -69,8 +79,10 @@ function inspect(bytes, scanPeak = true) {
         dataOffset,
         dataLength,
         duration,
-        peak,
+        peak: 0,
     };
+    if (scanPeakEnabled) info.peak = scanPeak(bytes, info);
+    return info;
 }
 
 function writeHeader(info, dataLength) {
@@ -126,4 +138,4 @@ function slice(bytes, startSeconds, endSeconds) {
     return out;
 }
 
-module.exports = { inspect, slice };
+module.exports = { inspect, scanPeak, slice };
