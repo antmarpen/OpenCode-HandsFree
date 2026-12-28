@@ -86,7 +86,10 @@ while ($true) {
     if (((Get-Date) - $lastLaunch).TotalSeconds -lt $cooldown) { continue }
     $lastLaunch = Get-Date
     Write-Host "Heard '$($result.Text)' ($([Math]::Round($result.Confidence, 2))) - launching OpenCode ($($config.target))"
-    if ($config.target -eq "cli") {
+    if ($config.target -eq "web") {
+        $url = if ($config.webURL) { $config.webURL } else { "http://127.0.0.1:28894" }
+        Start-Process $url
+    } elseif ($config.target -eq "cli") {
         $cli = if ($config.cliCommand) { $config.cliCommand } else { "opencode" }
         Start-Process powershell -ArgumentList "-NoExit", "-Command", $cli
     } else {
