@@ -107,3 +107,27 @@ test("companion supports desktop and CLI targets, Rust crate present", () => {
     const phrase = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/phrase.rs"), "utf8");
     assert.match(phrase, /matches_vietnamese_diacritics/);
 });
+
+test("companion web target opens configurable local web UI", () => {
+    const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../companion/wake-listener.config.json"), "utf8"));
+    assert.equal(config.webURL, "http://127.0.0.1:28894");
+    const script = fs.readFileSync(path.resolve(__dirname, "../companion/wake-listener.ps1"), "utf8");
+    assert.match(script, /target -eq "web"/);
+    assert.match(script, /127\.0\.0\.1:28894/);
+    const main = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/main.rs"), "utf8");
+    assert.match(main, /Target::Web/);
+    const cfg = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/config.rs"), "utf8");
+    assert.match(cfg, /DEFAULT_WEB_URL: &str = "http:\/\/127\.0\.0\.1:28894"/);
+    assert.match(cfg, /parses_web_target_and_url/);
+});
+
+test("rust companion provides native hot-path utilities with unit tests", () => {
+    const sha = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/sha256.rs"), "utf8");
+    assert.match(sha, /verify_model/);
+    assert.match(sha, /ba7816bf/); // SHA-256("abc") test vector
+    const audio = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/audio.rs"), "utf8");
+    assert.match(audio, /wav_peak/);
+    assert.match(audio, /base64_encode/);
+    const main = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/main.rs"), "utf8");
+    for (const cmd of ["verify-model", "wav-peak", "base64"]) assert.match(main, new RegExp(cmd));
+});
