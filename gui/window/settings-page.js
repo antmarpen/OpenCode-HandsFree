@@ -1,7 +1,7 @@
 const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
 const { normalizeCloudSpeed, normalizeLocalRate, snapRate } = require("../lib/speech-options");
-const { validSilence } = require("../lib/settings");
+const { validSilence, validIdleTimeout } = require("../lib/settings");
 const { downloadModel } = require("../services/model-download");
 const { modelById, formatMB } = require("../lib/model-catalog");
 
@@ -37,6 +37,7 @@ function registerSettingsPage(rt, deps) {
         localCommand: rt.ctx.CreateEditor(initial.speak.localCommand),
         wakePhrase: rt.ctx.CreateEditor(initial.conversation.wakePhrase),
         localServerURL: rt.ctx.CreateEditor(initial.transcribe.localServerURL),
+        idleTimeout: rt.ctx.CreateEditor(String(initial.conversation.idleTimeoutMinutes)),
     };
 
     const state = {
@@ -182,6 +183,25 @@ function registerSettingsPage(rt, deps) {
         if (!focused) commitSilence();
     });
     silence.Submitted.Connect(commitSilence);
+    const idleTimeout = editors.idleTimeout;
+    const resetIdleTimeout = () => {
+        const saved = String(rt.settings.get().conversation.idleTimeoutMinutes);
+        if (idleTimeout.Text() !== saved) idleTimeout.SetText(saved);
+    };
+    const commitIdleTimeout = () => {
+        const value = Number(idleTimeout.Text().trim());
+        if (validIdleTimeout(value) && value !== rt.settings.get().conversation.idleTimeoutMinutes) {
+            updateSettings((draft) => {
+                draft.conversation.idleTimeoutMinutes = value;
+            });
+        }
+        resetIdleTimeout();
+    };
+    resetIdleTimeout();
+    idleTimeout.FocusChanged.Connect((focused) => {
+        if (!focused) commitIdleTimeout();
+    });
+    idleTimeout.Submitted.Connect(commitIdleTimeout);
 
     function bindColor(editor, field) {
         const fallback = rt.settings.defaults[field];
