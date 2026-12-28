@@ -3,6 +3,7 @@ const { resolveTarget, targetKey } = require("../lib/target");
 const { createDraftHandoff } = require("../lib/draft-handoff");
 const { rmsToLevel } = require("../lib/meter");
 const { isIdleExpired } = require("../lib/conversation-idle");
+const { createNoiseFloor } = require("../lib/noise-floor");
 
 /** How often the driver reads the microphone level. */
 const TICK_MS = 40;
@@ -33,6 +34,7 @@ const TURN_VOICE_MS = 600;
 function createConversation(rt, deps) {
     const { dictation, speech, status, stopSpeaking } = deps;
     const handoff = deps.handoff || createDraftHandoff();
+    const noiseFloor = createNoiseFloor(VOICE_LEVEL);
 
     let phaseValue = "idle";
     let runningValue = false;
@@ -172,6 +174,7 @@ function createConversation(rt, deps) {
         if (runningValue && runOwner !== key) pause();
         if (runningValue) return;
         stopSpeaking();
+        noiseFloor.reset();
         lastActivityAt = rt.System.Now();
         runOwner = key;
         engaged.add(runOwner);
@@ -338,8 +341,18 @@ function createConversation(rt, deps) {
 
         const level = rmsToLevel(dictation.level());
         smoothedLevel += (level - smoothedLevel) * (level > smoothedLevel ? 0.6 : 0.2);
-        const echoGuard = playing && rt.settings.get().conversation.echoGuard;
-        const voiced = smoothedLevel >= (echoGuard ? ECHO_VOICE_LEVEL : VOICE_LEVEL);
+        const conversation = rt.settings.get().conversation;
+        const echoGuard = playing && conversation.echoGuard;
+        // Adaptive floor: steady room noise raises the threshold so it does
+        // not false-trigger; estimation pauses while a reply plays.
+        const adaptive = conversation.noiseGuard
+            ? noiseFloor.sample(smoothedLevel, {
+                  playing,
+                  strength: conversation.noiseStrength,
+              })
+            : VOICE_LEVEL;
+        const voiced =
+            smoothedLevel >= Math.max(echoGuard ? ECHO_VOICE_LEVEL : VOICE_LEVEL, adaptive);
 
         if (voiced) {
             if (!heard) {
