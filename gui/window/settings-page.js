@@ -2,6 +2,8 @@ const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
 const { normalizeCloudSpeed, normalizeLocalRate, snapRate } = require("../lib/speech-options");
 const { validSilence } = require("../lib/settings");
+const { downloadModel } = require("../services/model-download");
+const { modelById, formatMB } = require("../lib/model-catalog");
 
 
 function registerSettingsPage(rt, deps) {
@@ -33,6 +35,8 @@ function registerSettingsPage(rt, deps) {
             initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
         ),
         localCommand: rt.ctx.CreateEditor(initial.speak.localCommand),
+        wakePhrase: rt.ctx.CreateEditor(initial.conversation.wakePhrase),
+        localServerURL: rt.ctx.CreateEditor(initial.transcribe.localServerURL),
     };
 
     const state = {
@@ -46,6 +50,7 @@ function registerSettingsPage(rt, deps) {
         ],
         loadingDevices: false,
         testing: false,
+        downloading: false,
     };
 
     function updateSettings(mutate) {
@@ -84,6 +89,12 @@ function registerSettingsPage(rt, deps) {
     });
     bindText(editors.localCommand, (draft, text) => {
         draft.speak.localCommand = text;
+    });
+    bindText(editors.wakePhrase, (draft, text) => {
+        draft.conversation.wakePhrase = text;
+    });
+    bindText(editors.localServerURL, (draft, text) => {
+        draft.transcribe.localServerURL = text;
     });
     const localRate = editors.localRate;
     const parseRate = (text) =>
@@ -322,6 +333,29 @@ function registerSettingsPage(rt, deps) {
         }
     }
 
+    async function downloadWhisperModel() {
+        if (state.downloading) return;
+        const settings = rt.settings.get();
+        const model = modelById(settings.transcribe.downloadModel);
+        state.downloading = true;
+        rt.refresh();
+        try {
+            rt.Toast.Info(
+                rt.I18n.T("settings.downloadModel.started", {
+                    file: model.file,
+                    size: formatMB(model.bytes),
+                })
+            );
+            await downloadModel(rt, model.id, settings.transcribe.localModel);
+            rt.Toast.Info(rt.I18n.T("settings.downloadModel.done", { file: model.file }));
+        } catch (error) {
+            rt.Toast.Error(rt.I18n.T("settings.downloadModel.failed"), String(error));
+        } finally {
+            state.downloading = false;
+            rt.refresh();
+        }
+    }
+
     async function saveSecret(slot, editor) {
         const saved = await secretState.save(slot, editor.Text());
         if (saved) editor.SetText("");
@@ -346,6 +380,7 @@ function registerSettingsPage(rt, deps) {
             ensureVoices,
             ensureDevices,
             testSpeech,
+            downloadWhisperModel,
             saveSecret,
             removeSecret,
         },
