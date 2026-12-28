@@ -2,6 +2,7 @@ const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
 const { normalizeCloudSpeed, normalizeLocalRate, snapRate } = require("../lib/speech-options");
 const { validSilence, validIdleTimeout } = require("../lib/settings");
+const { validNoiseStrength } = require("../lib/noise-floor");
 const { downloadModel } = require("../services/model-download");
 const { modelById, formatMB } = require("../lib/model-catalog");
 
@@ -38,6 +39,8 @@ function registerSettingsPage(rt, deps) {
         wakePhrase: rt.ctx.CreateEditor(initial.conversation.wakePhrase),
         localServerURL: rt.ctx.CreateEditor(initial.transcribe.localServerURL),
         idleTimeout: rt.ctx.CreateEditor(String(initial.conversation.idleTimeoutMinutes)),
+        noiseStrength: rt.ctx.CreateEditor(String(initial.conversation.noiseStrength)),
+        vocabulary: rt.ctx.CreateEditor(initial.transcribe.vocabulary),
     };
 
     const state = {
@@ -96,6 +99,9 @@ function registerSettingsPage(rt, deps) {
     });
     bindText(editors.localServerURL, (draft, text) => {
         draft.transcribe.localServerURL = text;
+    });
+    bindText(editors.vocabulary, (draft, text) => {
+        draft.transcribe.vocabulary = text;
     });
     const localRate = editors.localRate;
     const parseRate = (text) =>
@@ -202,6 +208,25 @@ function registerSettingsPage(rt, deps) {
         if (!focused) commitIdleTimeout();
     });
     idleTimeout.Submitted.Connect(commitIdleTimeout);
+    const noiseStrength = editors.noiseStrength;
+    const resetNoiseStrength = () => {
+        const saved = String(rt.settings.get().conversation.noiseStrength);
+        if (noiseStrength.Text() !== saved) noiseStrength.SetText(saved);
+    };
+    const commitNoiseStrength = () => {
+        const value = Number(noiseStrength.Text().trim());
+        if (validNoiseStrength(value) && value !== rt.settings.get().conversation.noiseStrength) {
+            updateSettings((draft) => {
+                draft.conversation.noiseStrength = value;
+            });
+        }
+        resetNoiseStrength();
+    };
+    resetNoiseStrength();
+    noiseStrength.FocusChanged.Connect((focused) => {
+        if (!focused) commitNoiseStrength();
+    });
+    noiseStrength.Submitted.Connect(commitNoiseStrength);
 
     function bindColor(editor, field) {
         const fallback = rt.settings.defaults[field];
