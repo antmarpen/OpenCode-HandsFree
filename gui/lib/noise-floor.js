@@ -42,6 +42,8 @@ function createNoiseFloor(baseThreshold) {
          */
         sample(level, options) {
             const strength = validNoiseStrength(options.strength) ? options.strength : 2;
+            if (!Number.isFinite(level)) return threshold(strength);
+            level = Math.min(1, Math.max(0, level));
             if (!options.playing) {
                 if (floor === null) {
                     // Seed from the first sample so a noisy room is gated from
