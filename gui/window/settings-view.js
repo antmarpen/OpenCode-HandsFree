@@ -638,6 +638,23 @@ function createSettingsView(rt, deps) {
                 editor: editors.wakePhrase,
             }),
             controls.switchRow(rt, {
+                id: "voice-conversation-wake-ack",
+                title: rt.I18n.T("settings.conversation.wakeAck"),
+                description: rt.I18n.T("settings.conversation.wakeAck.description"),
+                checked: s.conversation.wakeAck !== false,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.wakeAck = value;
+                    }),
+            }),
+            controls.numberRow(rt, {
+                id: "voice-conversation-idle-timeout",
+                title: rt.I18n.T("settings.conversation.idleTimeout"),
+                description: rt.I18n.T("settings.conversation.idleTimeout.description"),
+                editor: editors.idleTimeout,
+                placeholder: "5",
+            }),
+            controls.switchRow(rt, {
                 id: "voice-conversation-commands",
                 title: rt.I18n.T("settings.conversation.voiceCommands"),
                 description: rt.I18n.T("settings.conversation.voiceCommands.description"),
