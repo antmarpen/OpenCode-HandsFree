@@ -1,8 +1,8 @@
-const { safeURL } = require("../../lib/urls");
-const { normalizeCloudSpeed } = require("../../lib/speech-options");
-const { speakCloud } = require("../speech-cloud");
+const { safeURL } = require("../../../../lib/urls");
+const { normalizeCloudSpeed } = require("../../../../lib/speech-options");
+const { speakCloud } = require("../../../speech-cloud");
 
-function createOutputCloudParser(rt, credentials) {
+function createOpenAISpeechAdapter(rt, credentials) {
     return {
         async speak(parts, ctx) {
             const settings = ctx.settings;
@@ -39,4 +39,4 @@ function createOutputCloudParser(rt, credentials) {
     };
 }
 
-module.exports = { createOutputCloudParser };
+module.exports = { createOpenAISpeechAdapter };

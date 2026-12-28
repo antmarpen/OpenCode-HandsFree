@@ -13,7 +13,7 @@ const {
 } = require("../lib/speech-options");
 const { COLOR_PRESETS, INK_PRESETS, normalizeColor } = require("../lib/control-color");
 const { normalizeLocalSource } = require("../lib/local-tts");
-const { inputParserFor, outputParserFor, localOutputParsers } = require("../lib/parsers");
+const { inputAdapterFor, outputAdapterFor, localOutputAdapters } = require("../lib/adapters");
 
 /** @type {UiTextProps} */
 const HINT = {
@@ -226,7 +226,7 @@ function createSettingsView(rt, deps) {
             }),
         ];
 
-        const inputCaps = inputParserFor(s).capabilities;
+        const inputCaps = inputAdapterFor(s).capabilities;
         if (inputCaps.binary) {
             inputRows.push(
                 controls.textRow(rt, {
@@ -384,23 +384,26 @@ function createSettingsView(rt, deps) {
 
         if (s.outputEngine === "local") {
             const localSource = normalizeLocalSource(s.speak.localSource);
-            const outputCaps = outputParserFor(s).capabilities;
-            outputRows.push(
-                controls.selectRow(rt, {
-                    id: "voice-speak-local-source",
-                    title: rt.I18n.T("settings.localSource"),
-                    description: rt.I18n.T("settings.localSource.description"),
-                    value: localSource,
-                    options: localOutputParsers().map((parser) => ({
-                        value: parser.localSource,
-                        label: rt.I18n.T(parser.labelKey),
-                    })),
-                    onChange: (value) =>
-                        updateSettings((draft) => {
-                            draft.speak.localSource = normalizeLocalSource(value);
-                        }),
-                })
-            );
+            const outputCaps = outputAdapterFor(s).capabilities;
+            const localAdapters = localOutputAdapters();
+            if (localAdapters.length > 1) {
+                outputRows.push(
+                    controls.selectRow(rt, {
+                        id: "voice-speak-local-source",
+                        title: rt.I18n.T("settings.localSource"),
+                        description: rt.I18n.T("settings.localSource.description"),
+                        value: localSource,
+                        options: localAdapters.map((adapter) => ({
+                            value: adapter.localSource,
+                            label: rt.I18n.T(adapter.labelKey),
+                        })),
+                        onChange: (value) =>
+                            updateSettings((draft) => {
+                                draft.speak.localSource = normalizeLocalSource(value);
+                            }),
+                    })
+                );
+            }
             if (outputCaps.binary) {
                 outputRows.push(
                     controls.textRow(rt, {

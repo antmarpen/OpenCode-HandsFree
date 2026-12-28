@@ -1,6 +1,6 @@
-const { transcribeLocal } = require("../transcribe-local");
+const { transcribeLocal } = require("../../../transcribe-local");
 
-function createInputLocalParser(rt) {
+function createWhisperAdapter(rt) {
     return {
         async transcribe(audio, settings) {
             const text = await transcribeLocal(rt, audio, {
@@ -13,4 +13,4 @@ function createInputLocalParser(rt) {
     };
 }
 
-module.exports = { createInputLocalParser };
+module.exports = { createWhisperAdapter };

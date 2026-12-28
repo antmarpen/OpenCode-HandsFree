@@ -1,7 +1,7 @@
-// Parser catalog: selection metadata, capabilities and readiness rules.
+// Adapter catalog: selection metadata, capabilities and readiness rules.
 const { normalizeLocalSource } = require("./local-tts");
 
-const INPUT_PARSERS = [
+const INPUT_ADAPTERS = [
     {
         id: "local",
         labelKey: "settings.engine.local",
@@ -32,7 +32,7 @@ const INPUT_PARSERS = [
     },
 ];
 
-const OUTPUT_PARSERS = [
+const OUTPUT_ADAPTERS = [
     {
         id: "system",
         scope: "local",
@@ -90,23 +90,23 @@ const OUTPUT_PARSERS = [
     },
 ];
 
-function inputParserFor(settings) {
-    return INPUT_PARSERS.find((parser) => parser.id === settings.inputEngine) || INPUT_PARSERS[0];
+function inputAdapterFor(settings) {
+    return INPUT_ADAPTERS.find((adapter) => adapter.id === settings.inputEngine) || INPUT_ADAPTERS[0];
 }
 
-function outputParserFor(settings) {
+function outputAdapterFor(settings) {
     if (settings.outputEngine !== "local") {
-        return OUTPUT_PARSERS.find((parser) => parser.id === "cloud");
+        return OUTPUT_ADAPTERS.find((adapter) => adapter.id === "cloud");
     }
     const source = normalizeLocalSource(settings.speak.localSource);
     return (
-        OUTPUT_PARSERS.find((parser) => parser.scope === "local" && parser.localSource === source) ||
-        OUTPUT_PARSERS[0]
+        OUTPUT_ADAPTERS.find((adapter) => adapter.scope === "local" && adapter.localSource === source) ||
+        OUTPUT_ADAPTERS[0]
     );
 }
 
-function localOutputParsers() {
-    return OUTPUT_PARSERS.filter((parser) => parser.scope === "local");
+function localOutputAdapters() {
+    return OUTPUT_ADAPTERS.filter((adapter) => adapter.scope === "local");
 }
 
-module.exports = { inputParserFor, outputParserFor, localOutputParsers };
+module.exports = { inputAdapterFor, outputAdapterFor, localOutputAdapters };

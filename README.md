@@ -201,8 +201,8 @@ The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edi
 
 - `src/index.ts`, `src/rpc.ts`: shared server half (plugin id and the credential RPC).
 - `gui/plugin.toml`, `gui/init.js`, `gui/app.js`: Psychoscript plugin for OpenCode Desktop 2.6.4+ (window half and app coordinator).
-- `gui/lib/`: pure helpers (`text`, `wav`, `base64`, `multipart`, `urls`, `settings`, `flags`, `status`, `runtime`, `local-tts`, `parsers`).
-- `gui/services/`: keychain state, credentials, providers, models, transcription (local and cloud), speech (OS, local program, local server and cloud), parser registry modules, delivery, dictation and conversation loop.
+- `gui/lib/`: pure helpers (`text`, `wav`, `base64`, `multipart`, `urls`, `settings`, `flags`, `status`, `runtime`, `local-tts`, `adapters`).
+- `gui/services/`: keychain state, credentials, providers, models, transcription (local and cloud), speech (OS, local program, local server and cloud), adapter modules under `gui/services/adapters/`, delivery, dictation and conversation loop.
 - `gui/window/`: commands, header slot/popover, composer pills, replies queue and the settings page (editors, controls, view).
 - `gui/locales/`, `gui/icons/`: English/Spanish catalogs and the plugin's SVG icons.
 
@@ -235,7 +235,7 @@ The cloud path assumes the OpenAI `/audio/transcriptions` and `/audio/speech` co
 - The 2.6+ GUI plugin API is experimental and may change between releases.
 - OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech, the local OpenAI-compatible server and the local TTS program uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+) when available, otherwise it pauses and resumes the active clip; local OS voices (`SpeakAsync`) only support barge-in.
 - The local TTS program receives reply text only; the local rate multiplier is not forwarded. It is started directly without a shell, and the plugin adds no environment variables; the host process contract lets the child inherit the desktop app environment.
-- The local OpenAI-compatible server parser sends no `Authorization` header and only accepts loopback HTTP(S) URLs. A server that requires its own API key is not supported through this parser yet. Servers may accept, ignore or reject the optional speed field.
+- The local OpenAI-compatible server adapter sends no `Authorization` header and only accepts loopback HTTP(S) URLs. A server that requires its own API key is not supported through this adapter yet. Servers may accept, ignore or reject the optional speed field.
 - The host `Audio.PlayBytesAsync` implementation stages bytes in its own temporary media file on macOS/Windows because Rune's player needs a file path; the plugin does not manage that file and has no API to stream the bytes without it.
 - Local whisper.cpp still needs a temporary input WAV because the CLI takes a file path and the host `Process` stdin is text-only; eliminating that file would require a host temp-file or binary-stdin API.
 - The host capture API returns one buffer per stop and caps a capture (120 s manual, 300 s conversation); the conversation loop restarts captures between turns.

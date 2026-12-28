@@ -1,10 +1,10 @@
 const { chunk, plainText } = require("../lib/text");
 const { errorForLog } = require("../lib/errors");
-const { outputParserFor } = require("../lib/parsers");
-const { createOutputSystemParser } = require("./parsers/output-system");
-const { createOutputProgramParser } = require("./parsers/output-program");
-const { createOutputLocalServerParser } = require("./parsers/output-local-server");
-const { createOutputCloudParser } = require("./parsers/output-cloud");
+const { outputAdapterFor } = require("../lib/adapters");
+const { createSystemAdapter } = require("./adapters/outputs/local/system");
+const { createProgramAdapter } = require("./adapters/outputs/local/program");
+const { createLocalServerAdapter } = require("./adapters/outputs/local/openai-server");
+const { createOpenAISpeechAdapter } = require("./adapters/outputs/cloud/openai");
 
 /** Characters per spoken chunk: short enough to stop quickly, long enough to sound natural. */
 const CHUNK_SIZE = 600;
@@ -12,9 +12,9 @@ const CHUNK_SIZE = 600;
 const DUCKED_VOLUME = 0.3;
 
 /**
- * Speaks text chunks one after another through the selected output parser. Shared playback,
- * prefetch, ducking, cancellation and cross-window reply claiming live here. Each parser owns
- * its synthesis protocol and declares optional capabilities in the parser catalog.
+ * Speaks text chunks one after another through the selected output adapter. Shared playback,
+ * prefetch, ducking, cancellation and cross-window reply claiming live here. Each adapter owns
+ * its synthesis protocol and declares optional capabilities in the adapter catalog.
  *
  * Pending: the host Audio service has no output-device listing or sink selection yet. When
  * `Audio.ListOutputDevicesAsync` / a `deviceId` play option lands upstream, add the output
@@ -29,15 +29,15 @@ function createSpeech(rt, credentials) {
     let currentID = "";
     let volume = 1;
     let activeClip = null;
-    let activeParser = null;
+    let activeAdapter = null;
     /** Runtime check until the host type declarations include `Audio.SetVolume`. */
     let liveVolume = typeof rt.Audio.SetVolume === "function";
 
-    const parsers = {
-        system: createOutputSystemParser(rt),
-        program: createOutputProgramParser(rt),
-        "local-server": createOutputLocalServerParser(rt),
-        cloud: createOutputCloudParser(rt, credentials),
+    const adapters = {
+        system: createSystemAdapter(rt),
+        program: createProgramAdapter(rt),
+        "local-server": createLocalServerAdapter(rt),
+        cloud: createOpenAISpeechAdapter(rt, credentials),
     };
 
     function clampVolume(value) {
@@ -122,15 +122,15 @@ function createSpeech(rt, credentials) {
         try {
             const settings = rt.settings.get();
             const parts = chunk(clean, CHUNK_SIZE);
-            const meta = outputParserFor(settings);
-            const parser = parsers[meta.id] || parsers.system;
-            activeParser = parser;
+            const meta = outputAdapterFor(settings);
+            const adapter = adapters[meta.id] || adapters.system;
+            activeAdapter = adapter;
             const ctx = {
                 settings,
                 isCurrent: () => ticket === generation,
                 playChunks: (list, requestChunk) => playChunks(list, requestChunk, ticket),
             };
-            await parser.speak(parts, ctx);
+            await adapter.speak(parts, ctx);
         } catch (error) {
             if (ticket !== generation) return;
             const failure = errorForLog(error);
@@ -139,7 +139,7 @@ function createSpeech(rt, credentials) {
             rt.Toast.Error(rt.I18n.T("status.speakFailed"), failure);
         } finally {
             if (ticket === generation) {
-                activeParser = null;
+                activeAdapter = null;
                 currentID = "";
                 setSpeaking(false);
             }
@@ -162,8 +162,8 @@ function createSpeech(rt, credentials) {
 
     /** Lowers the reply while the user talks, so it does not cover their voice. */
     function duck() {
-        if (activeParser && typeof activeParser.duck === "function") {
-            activeParser.duck();
+        if (activeAdapter && typeof activeAdapter.duck === "function") {
+            activeAdapter.duck();
             return;
         }
         if (setLiveVolume(DUCKED_VOLUME)) return;
@@ -174,8 +174,8 @@ function createSpeech(rt, credentials) {
 
     /** Puts the reply back to its volume, when the sound was a cough. */
     function restore() {
-        if (activeParser && typeof activeParser.restore === "function") {
-            activeParser.restore();
+        if (activeAdapter && typeof activeAdapter.restore === "function") {
+            activeAdapter.restore();
             return;
         }
         if (setLiveVolume(1)) return;
@@ -191,12 +191,12 @@ function createSpeech(rt, credentials) {
         }
         lastError = "";
         currentID = "";
-        activeParser = null;
+        activeAdapter = null;
         volume = 1;
         activeClip = null;
-        for (const parser of Object.values(parsers)) {
+        for (const adapter of Object.values(adapters)) {
             try {
-                if (parser && typeof parser.cancel === "function") parser.cancel();
+                if (adapter && typeof adapter.cancel === "function") adapter.cancel();
             } catch {}
         }
         rt.Audio.Stop();

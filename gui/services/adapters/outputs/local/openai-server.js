@@ -1,9 +1,9 @@
-const { safeURL, isLoopbackURL } = require("../../lib/urls");
-const { normalizeFormat, normalizeCloudSpeed } = require("../../lib/speech-options");
-const { normalizeWav } = require("../../lib/wav");
-const { speakCloud } = require("../speech-cloud");
+const { safeURL, isLoopbackURL } = require("../../../../lib/urls");
+const { normalizeFormat, normalizeCloudSpeed } = require("../../../../lib/speech-options");
+const { normalizeWav } = require("../../../../lib/wav");
+const { speakCloud } = require("../../../speech-cloud");
 
-function createOutputLocalServerParser(rt) {
+function createLocalServerAdapter(rt) {
     return {
         async speak(parts, ctx) {
             const settings = ctx.settings;
@@ -38,4 +38,4 @@ function createOutputLocalServerParser(rt) {
     };
 }
 
-module.exports = { createOutputLocalServerParser };
+module.exports = { createLocalServerAdapter };

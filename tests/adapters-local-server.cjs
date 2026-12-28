@@ -28,7 +28,7 @@ const { createSpeech } = load(
     { task: { wait: () => Promise.resolve() } }
 );
 const { createVoiceStatus } = load("gui/lib/status.js");
-const { outputParserFor, localOutputParsers } = load("gui/lib/parsers.js");
+const { outputAdapterFor, localOutputAdapters } = load("gui/lib/adapters.js");
 const { createSettings } = load("gui/lib/settings.js");
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -152,7 +152,7 @@ test("local OpenAI-compatible server speaks through the shared clip player witho
     assert.equal(speech.speaking(), false);
 });
 
-test("local server parser fixes streaming WAV sizes and rejects invalid audio", async () => {
+test("local server adapter fixes streaming WAV sizes and rejects invalid audio", async () => {
     {
         const { world, speech } = createWorld();
         const bytes = wavBytes();
@@ -195,7 +195,7 @@ test("local server parser fixes streaming WAV sizes and rejects invalid audio", 
     }
 });
 
-test("local server parser rejects non-loopback URLs and missing configuration", async () => {
+test("local server adapter rejects non-loopback URLs and missing configuration", async () => {
     {
         const { world, speech } = createWorld({ localServerURL: "https://api.example/v1" });
         await speech.speak("Hola.", "reply:remote");
@@ -220,18 +220,18 @@ test("local server parser rejects non-loopback URLs and missing configuration", 
     }
 });
 
-test("parser catalog exposes local output sources and capabilities", () => {
+test("adapter catalog exposes local output sources and capabilities", () => {
     const settings = createSettings({
         Value: () => ({ Get: () => ({}), Set() {}, Version: () => 1 }),
     }).defaults;
     assert.equal(
-        localOutputParsers()
-            .map((parser) => parser.localSource)
+        localOutputAdapters()
+            .map((adapter) => adapter.localSource)
             .join(","),
         "system,program,server"
     );
-    assert.equal(outputParserFor({ ...settings, outputEngine: "local" }).id, "system");
-    const server = outputParserFor({
+    assert.equal(outputAdapterFor({ ...settings, outputEngine: "local" }).id, "system");
+    const server = outputAdapterFor({
         ...settings,
         outputEngine: "local",
         speak: { ...settings.speak, localSource: "server" },

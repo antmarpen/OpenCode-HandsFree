@@ -304,7 +304,7 @@ test("local audio source chooses system voices or a live-edited local TTS progra
     );
 });
 
-test("local OpenAI-compatible server source shows only its parser fields", () => {
+test("local OpenAI-compatible server source shows only its adapter fields", () => {
     const { render } = setup({
         outputEngine: "local",
         speak: {

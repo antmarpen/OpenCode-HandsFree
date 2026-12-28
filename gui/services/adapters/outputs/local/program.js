@@ -1,7 +1,7 @@
-const { createLocalSpeech } = require("../speech-local");
-const { parseArgs } = require("../../lib/local-tts");
+const { createLocalSpeech } = require("../../../speech-local");
+const { parseArgs } = require("../../../../lib/local-tts");
 
-function createOutputProgramParser(rt) {
+function createProgramAdapter(rt) {
     const localSpeech = createLocalSpeech(rt);
     return {
         async speak(parts, ctx) {
@@ -23,4 +23,4 @@ function createOutputProgramParser(rt) {
     };
 }
 
-module.exports = { createOutputProgramParser };
+module.exports = { createProgramAdapter };

@@ -1,6 +1,6 @@
-const { normalizeLocalRate } = require("../../lib/speech-options");
+const { normalizeLocalRate } = require("../../../../lib/speech-options");
 
-function createOutputSystemParser(rt) {
+function createSystemAdapter(rt) {
     return {
         async speak(parts, ctx) {
             const settings = ctx.settings;
@@ -17,4 +17,4 @@ function createOutputSystemParser(rt) {
     };
 }
 
-module.exports = { createOutputSystemParser };
+module.exports = { createSystemAdapter };

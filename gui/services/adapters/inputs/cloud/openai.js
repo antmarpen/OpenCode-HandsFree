@@ -1,7 +1,7 @@
-const { safeURL } = require("../../lib/urls");
-const { transcribeCloud } = require("../transcribe-cloud");
+const { safeURL } = require("../../../../lib/urls");
+const { transcribeCloud } = require("../../../transcribe-cloud");
 
-function createInputCloudParser(rt, credentials) {
+function createOpenAITranscribeAdapter(rt, credentials) {
     return {
         async transcribe(audio, settings) {
             const resolved = await credentials.resolve(
@@ -30,4 +30,4 @@ function createInputCloudParser(rt, credentials) {
     };
 }
 
-module.exports = { createInputCloudParser };
+module.exports = { createOpenAITranscribeAdapter };

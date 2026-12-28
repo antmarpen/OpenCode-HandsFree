@@ -1,13 +1,13 @@
 const { inspect } = require("../lib/wav");
 const { errorForLog } = require("../lib/errors");
-const { inputParserFor } = require("../lib/parsers");
-const { createInputLocalParser } = require("./parsers/input-local");
-const { createInputCloudParser } = require("./parsers/input-cloud");
+const { inputAdapterFor } = require("../lib/adapters");
+const { createWhisperAdapter } = require("./adapters/inputs/local/whisper");
+const { createOpenAITranscribeAdapter } = require("./adapters/inputs/cloud/openai");
 
 function createTranscriber(rt, credentials) {
-    const parsers = {
-        local: createInputLocalParser(rt),
-        cloud: createInputCloudParser(rt, credentials),
+    const adapters = {
+        local: createWhisperAdapter(rt),
+        cloud: createOpenAITranscribeAdapter(rt, credentials),
     };
 
     return async (audio, settings) => {
@@ -17,9 +17,9 @@ function createTranscriber(rt, credentials) {
         const stats = inspect(audio, false);
         rt.Console.Log(`voice: clip ${stats.duration.toFixed(2)}s`);
         try {
-            const meta = inputParserFor(settings);
-            const parser = parsers[meta.id] || parsers.local;
-            return await parser.transcribe(audio, settings);
+            const meta = inputAdapterFor(settings);
+            const adapter = adapters[meta.id] || adapters.local;
+            return await adapter.transcribe(audio, settings);
         } catch (error) {
             rt.Console.Error("voice: transcription failed", errorForLog(error));
             throw error;
