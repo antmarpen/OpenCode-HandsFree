@@ -20,8 +20,8 @@ Hands-free bidirectional voice for **OpenCode Desktop 2.6.4+**: native Psychoscr
 - **OpenCode Desktop 2.6.4 or newer** for the Psychoscript plugin in `gui/` (`plugin.toml` + `init.js`/`app.js`), which targets plugin contract `1.22`. Desktop 2.5.x must use the legacy `0.1.1` release (`legacy` npm tag / `legacy-2.5` branch); that legacy code is not part of `main`.
 - **Platform**: only Windows has been tested at runtime. The macOS and Linux local engine paths exist in the code but have not been verified; CI only checks typechecking and GUI checks on Linux.
 - **Node.js** `20.19+` or `22.12+` for development and typechecking.
-- **Local dictation** (optional): a speech-to-text CLI compatible with `whisper.cpp` (`whisper-cli`, `main.exe`, ...) and a `ggml-*.bin` model. The plugin records 16 kHz mono WAV, so no ffmpeg is needed.
-- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux.
+- **Local dictation** (optional): a speech-to-text CLI compatible with `whisper.cpp` (`whisper-cli`, `main.exe`, ...) and a `ggml-*.bin` model. The plugin records 16 kHz mono WAV, so no ffmpeg is needed. See [known input integrations](docs/integrations/inputs.md) for tested setups.
+- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux. See [known output integrations](docs/integrations/outputs.md) for local TTS programs and local servers.
 - **Cloud** (optional): any provider that implements the OpenAI `/audio/transcriptions` and `/audio/speech` contract.
 
 ## Versioning and Desktop support
@@ -124,9 +124,18 @@ With `autoSend` off, the transcript is inserted into the composer for review. Wi
 - While a reply is being read, the control switches to a stop-speaking pill that cuts the queued audio and the current playback.
 - In conversation mode the control switches to the conversation icon or orb; pressing the orb starts the loop.
 
-| Recording | Transcribing | Conversation mode |
-| --- | --- | --- |
-| ![Composer pill while recording](docs/screenshots/dictate-recording.png) | ![Composer pill while transcribing](docs/screenshots/dictate-transcribe.png) | ![Composer pill in conversation mode](docs/screenshots/conversation.png) |
+<table>
+  <tr>
+    <th align="center">Recording</th>
+    <th align="center">Transcribing</th>
+    <th align="center">Conversation mode</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/dictate-recording.png" alt="Composer pill while recording"></td>
+    <td align="center"><img src="docs/screenshots/dictate-transcribe.png" alt="Composer pill while transcribing"></td>
+    <td align="center"><img src="docs/screenshots/conversation.png" alt="Composer pill in conversation mode"></td>
+  </tr>
+</table>
 
 ### Chat header
 
@@ -160,7 +169,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Microphone: any input device or the system default.
 - Provider: reuse an OpenCode provider (its base URL and credential are used automatically, so no URL or key is needed) or `Manual` with the plugin's own URL and key.
 - Models load only after the provider or URL/key is set. Changing the provider clears the selected model. The picker is a searchable dialog that lists every model (audio models first); if the provider returns models you must pick one, and the text field is only a fallback when none load.
-- Local engine: path or command of the speech-to-text binary, model file and language.
+- Local engine: path or command of the speech-to-text binary, model file and language. See [input integrations](docs/integrations/inputs.md) for a whisper-cli example.
 
 * * *
 
@@ -172,8 +181,8 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
 - Cloud: model, voice, speed and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3. The speed slider and numeric field accept 0.25–4; an empty field uses the provider default. Long replies prefetch the next chunk while the current one plays.
 - Local: choose the local audio source. `System voices` uses the OS voices, listed from the OS, with a rate multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
-- Local `External program`: optional executable or wrapper for any local TTS engine, plus optional arguments prepared without a shell (quote arguments containing spaces). It receives each reply chunk as UTF-8 on stdin and must print base64 WAV on stdout. It runs with your user permissions and receives reply text, so only configure a program you trust. Output is bounded, decoded strictly and checked as RIFF/WAVE before playback; Stop and barge-in kill in-flight and prefetched programs.
-- Local `OpenAI-compatible server`: loopback HTTP(S) server URL, model id, optional voice, response format and optional speed. The plugin posts `/audio/speech` without provider credentials and rejects non-loopback addresses. Returned WAV bytes are validated and streaming headers with unknown sizes are normalized before playback. Useful for local speech servers that expose the OpenAI audio API.
+- Local `External program`: optional executable or wrapper for any local TTS engine, plus optional arguments prepared without a shell (quote arguments containing spaces). It receives each reply chunk as UTF-8 on stdin and must print base64 WAV on stdout. It runs with your user permissions and receives reply text, so only configure a program you trust. Output is bounded, decoded strictly and checked as RIFF/WAVE before playback; Stop and barge-in kill in-flight and prefetched programs. See [output integrations](docs/integrations/outputs.md) for configuration examples.
+- Local `OpenAI-compatible server`: loopback HTTP(S) server URL, model id, optional voice, response format and optional speed. The plugin posts `/audio/speech` without provider credentials and rejects non-loopback addresses. Returned WAV bytes are validated and streaming headers with unknown sizes are normalized before playback. Useful for local speech servers that expose the OpenAI audio API. See [output integrations](docs/integrations/outputs.md) for a tested local server setup.
 - **Test** plays a short sample with the current output settings.
 
 * * *

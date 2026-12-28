@@ -20,8 +20,8 @@ Voz bidireccional manos libres para **OpenCode Desktop 2.6.4+**: plugin GUI nati
 - **OpenCode Desktop 2.6.4 o posterior** para el plugin Psychoscript en `gui/` (`plugin.toml` + `init.js`/`app.js`), que usa el contrato de plugin `1.22`. Desktop 2.5.x debe usar la versión legacy `0.1.1` (tag `legacy` de npm / rama `legacy-2.5`); ese código legacy no forma parte de `main`.
 - **Plataforma**: solo se ha probado en Windows en tiempo de ejecución. Las rutas de los motores locales de macOS y Linux existen en el código pero no están verificadas; el CI solo comprueba el typecheck y las comprobaciones de la GUI en Linux.
 - **Node.js** `20.19+` o `22.12+` para desarrollo y typecheck.
-- **Dictado local** (opcional): un ejecutable de voz a texto compatible con `whisper.cpp` (`whisper-cli`, `main.exe`, ...) y un modelo `ggml-*.bin`. El plugin graba WAV 16 kHz mono, así que no hace falta ffmpeg.
-- **Lectura local** (opcional): voces SAPI en Windows, `say` en macOS, `espeak-ng` en Linux.
+- **Dictado local** (opcional): un ejecutable de voz a texto compatible con `whisper.cpp` (`whisper-cli`, `main.exe`, ...) y un modelo `ggml-*.bin`. El plugin graba WAV 16 kHz mono, así que no hace falta ffmpeg. Consulta [integraciones de entrada conocidas](docs/integrations/inputs.md) para configuraciones probadas.
+- **Lectura local** (opcional): voces SAPI en Windows, `say` en macOS, `espeak-ng` en Linux. Consulta [integraciones de salida conocidas](docs/integrations/outputs.md) para programas TTS locales y servidores locales.
 - **Nube** (opcional): cualquier proveedor que implemente el contrato de OpenAI `/audio/transcriptions` y `/audio/speech`.
 
 ## Versionado y soporte de Desktop
@@ -124,9 +124,18 @@ Con `autoSend` desactivado, el texto se inserta en el compositor para revisarlo.
 - Mientras se lee una respuesta, el control cambia a una píldora de detener voz que corta la cola y el audio en curso.
 - En modo conversación el control cambia al icono de conversación o al orbe; al pulsar el orbe empieza el ciclo.
 
-| Grabando | Transcribiendo | Modo conversación |
-| --- | --- | --- |
-| ![Píldora del compositor grabando](docs/screenshots/dictate-recording.png) | ![Píldora del compositor transcribiendo](docs/screenshots/dictate-transcribe.png) | ![Píldora del compositor en modo conversación](docs/screenshots/conversation.png) |
+<table>
+  <tr>
+    <th align="center">Grabando</th>
+    <th align="center">Transcribiendo</th>
+    <th align="center">Modo conversación</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/dictate-recording.png" alt="Píldora del compositor grabando"></td>
+    <td align="center"><img src="docs/screenshots/dictate-transcribe.png" alt="Píldora del compositor transcribiendo"></td>
+    <td align="center"><img src="docs/screenshots/conversation.png" alt="Píldora del compositor en modo conversación"></td>
+  </tr>
+</table>
 
 ### Encabezado del chat
 
@@ -160,7 +169,7 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 - Micrófono: cualquier dispositivo de entrada o el predeterminado del sistema.
 - Proveedor: reutilizar un proveedor de OpenCode (se usan su URL y su credencial automáticamente, sin escribir URL ni clave) o `Manual` con la URL y la clave del plugin.
 - Los modelos se cargan solo después de configurar el proveedor o la URL y la clave. Al cambiar de proveedor se deselecciona el modelo. El selector es un diálogo con buscador que lista todos los modelos (los de audio primero); si el proveedor devuelve modelos hay que elegir uno, y el campo de texto queda solo como respaldo cuando no se carga ninguno.
-- Motor local: ruta o comando del ejecutable de voz a texto, fichero de modelo e idioma.
+- Motor local: ruta o comando del ejecutable de voz a texto, fichero de modelo e idioma. Consulta [integraciones de entrada](docs/integrations/inputs.md) para un ejemplo de whisper-cli.
 
 * * *
 
@@ -171,7 +180,9 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 - Motor: `Local` o `Nube`.
 - Dispositivo de salida: todavía no disponible en OpenCode Desktop 2.6.4+ porque el servicio `Audio` del host no tiene API de dispositivos de salida; la reproducción usa la salida predeterminada del sistema.
 - Nube: modelo, voz, velocidad y formato de respuesta, con las mismas reglas de proveedor o manual que la entrada. `mp3` es el predeterminado porque pesa mucho menos que WAV; cambia a `wav` si tu proveedor no acepta MP3. El deslizador y el campo numérico de velocidad aceptan de 0,25 a 4; si el campo está vacío se usa el valor predeterminado del proveedor. Las respuestas largas precargan el siguiente fragmento mientras suena el actual.
-- Local: hay que activar explícitamente la voz del sistema antes de que se puedan leer respuestas; las voces se listan del sistema operativo y la velocidad es un multiplicador (1 es normal, 0,5 más lento, 2 más rápido) ajustable con un deslizador y un campo numérico.
+- Local: elige la fuente de audio local. `Voces del sistema` usa las voces del SO, listadas desde el sistema operativo, con un multiplicador de velocidad (1 es normal, 0,5 más lento, 2 más rápido) ajustable con un deslizador y un campo numérico.
+- Local `Programa externo`: ejecutable o wrapper opcional para cualquier motor TTS local, con argumentos opcionales preparados sin shell (pon entre comillas los argumentos con espacios). Recibe cada fragmento de respuesta en UTF-8 por stdin y debe imprimir WAV en base64 por stdout. Se ejecuta con tus permisos y recibe el texto de la respuesta, así que configura solo un programa de confianza. La salida está limitada, se valida RIFF/WAVE antes de reproducir y Stop o barge-in matan los procesos en curso y precargados. Consulta [integraciones de salida](docs/integrations/outputs.md) para ejemplos de configuración.
+- Local `Servidor compatible OpenAI`: URL loopback HTTP(S) del servidor, id del modelo, voz opcional, formato de respuesta y velocidad opcional. El plugin envía a `/audio/speech` sin credenciales de proveedor y rechaza direcciones que no sean loopback. Los bytes WAV devueltos se validan y las cabeceras de streaming con tamaños desconocidos se normalizan antes de reproducir. Útil para servidores de voz locales que exponen la API de audio de OpenAI. Consulta [integraciones de salida](docs/integrations/outputs.md) para una configuración probada con servidor local.
 - **Probar** reproduce una muestra corta con los ajustes de salida actuales.
 
 * * *
@@ -184,6 +195,11 @@ Las claves de API manuales se guardan en el llavero del sistema operativo median
 - Silencio tras la voz que cierra el turno (1200 ms por defecto).
 - Cerrar el micrófono cuando la ventana no tiene el foco.
 - Apariencia: colores de acento y secundario de los controles de voz, con presets o colores hexadecimales personalizados y una vista previa en vivo de la píldora de grabación.
+
+## Integraciones conocidas
+
+- [Integraciones de entrada](docs/integrations/inputs.md): transcripción local con whisper.cpp y transcripción en nube compatible con OpenAI.
+- [Integraciones de salida](docs/integrations/outputs.md): voces del sistema, programa TTS externo, servidor local compatible OpenAI y voz en nube.
 
 ## Desarrollo
 
