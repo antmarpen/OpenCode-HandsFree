@@ -30,4 +30,17 @@ function matchWakePhrase(text, phrase) {
     return null;
 }
 
-module.exports = { normalizeWords, matchWakePhrase };
+/** Spoken acknowledgement phrases (en/vi/es), normalized for echo detection. */
+const WAKE_ACK_PHRASES = ["mm hmm listening", "um dang nghe", "aja te escucho"];
+
+/**
+ * True when a transcript is (mostly) the wake acknowledgement played through the
+ * speakers, so the conversation drops it instead of sending it to the agent.
+ */
+function isWakeAckEcho(text) {
+    const words = normalizeWords(text).join(" ");
+    if (!words) return false;
+    return WAKE_ACK_PHRASES.some((phrase) => words === phrase || words.startsWith(phrase + " "));
+}
+
+module.exports = { normalizeWords, matchWakePhrase, isWakeAckEcho, WAKE_ACK_PHRASES };
