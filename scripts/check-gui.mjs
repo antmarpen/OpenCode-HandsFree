@@ -23,14 +23,16 @@ for (const file of scripts) {
 }
 
 const en = JSON.parse(readFileSync(path.join(gui, "locales", "en.json"), "utf8"))
-const es = JSON.parse(readFileSync(path.join(gui, "locales", "es.json"), "utf8"))
 const enKeys = Object.keys(en).sort()
-const esKeys = Object.keys(es).sort()
-if (JSON.stringify(enKeys) !== JSON.stringify(esKeys)) {
-  const missingEs = enKeys.filter((key) => !(key in es))
-  const missingEn = esKeys.filter((key) => !(key in en))
-  console.error("GUI locale catalogs differ", { missingEs, missingEn })
-  process.exit(1)
+for (const locale of ["es", "vi"]) {
+  const catalog = JSON.parse(readFileSync(path.join(gui, "locales", `${locale}.json`), "utf8"))
+  const keys = Object.keys(catalog).sort()
+  if (JSON.stringify(enKeys) !== JSON.stringify(keys)) {
+    const missing = enKeys.filter((key) => !(key in catalog))
+    const extra = keys.filter((key) => !(key in en))
+    console.error(`GUI locale catalog ${locale} differs from en`, { missing, extra })
+    process.exit(1)
+  }
 }
 
 const manifest = readFileSync(path.join(gui, "plugin.toml"), "utf8")
