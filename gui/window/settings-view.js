@@ -324,6 +324,15 @@ function createSettingsView(rt, deps) {
         }
         inputRows.push(
             controls.textRow(rt, {
+                id: "voice-vocabulary",
+                title: rt.I18n.T("settings.vocabulary"),
+                description: rt.I18n.T("settings.vocabulary.description"),
+                placeholder: "OpenCode, VieNeu-TTS, open code => OpenCode",
+                editor: editors.vocabulary,
+            })
+        );
+        inputRows.push(
+            controls.textRow(rt, {
                 id: "voice-language",
                 title: rt.I18n.T("settings.language"),
                 description: rt.I18n.T("settings.language.description"),
@@ -653,6 +662,23 @@ function createSettingsView(rt, deps) {
                 description: rt.I18n.T("settings.conversation.idleTimeout.description"),
                 editor: editors.idleTimeout,
                 placeholder: "5",
+            }),
+            controls.switchRow(rt, {
+                id: "voice-conversation-noise-guard",
+                title: rt.I18n.T("settings.conversation.noiseGuard"),
+                description: rt.I18n.T("settings.conversation.noiseGuard.description"),
+                checked: s.conversation.noiseGuard !== false,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.noiseGuard = value;
+                    }),
+            }),
+            controls.numberRow(rt, {
+                id: "voice-conversation-noise-strength",
+                title: rt.I18n.T("settings.conversation.noiseStrength"),
+                description: rt.I18n.T("settings.conversation.noiseStrength.description"),
+                editor: editors.noiseStrength,
+                placeholder: "2",
             }),
             controls.switchRow(rt, {
                 id: "voice-conversation-commands",
