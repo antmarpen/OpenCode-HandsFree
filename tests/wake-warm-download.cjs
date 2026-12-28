@@ -96,3 +96,14 @@ test("companion wake listener config and script are wired", () => {
     assert.match(script, /-Install/);
     assert.match(script, /Start-Process/);
 });
+
+test("companion supports desktop and CLI targets, Rust crate present", () => {
+    const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../companion/wake-listener.config.json"), "utf8"));
+    assert.equal(config.target, "desktop");
+    assert.equal(config.cliCommand, "opencode");
+    const main = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/main.rs"), "utf8");
+    assert.match(main, /Target::Cli/);
+    assert.match(main, /Target::Desktop/);
+    const phrase = fs.readFileSync(path.resolve(__dirname, "../companion/rust/src/phrase.rs"), "utf8");
+    assert.match(phrase, /matches_vietnamese_diacritics/);
+});
