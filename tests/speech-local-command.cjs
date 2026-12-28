@@ -69,7 +69,7 @@ function base64Bytes(text) {
     return Uint8Array.from(text, (char) => char.charCodeAt(0));
 }
 
-function createWorld({ command = "C:\\Tools\\local-tts.exe", localSource = "program" } = {}) {
+function createWorld({ command = "C:\\Tools\\local-tts.exe", localSource = "program", args = "" } = {}) {
     const world = {
         spawns: [],
         plays: [],
@@ -81,6 +81,7 @@ function createWorld({ command = "C:\\Tools\\local-tts.exe", localSource = "prog
                 localVoice: "",
                 localRate: 1,
                 localCommand: command,
+                localArgs: args,
             },
         },
     };
@@ -327,4 +328,33 @@ test("requires a configured program when the external program source is selected
     assert.equal(world.spawns.length, 0);
     assert.equal(world.plays.length, 0);
     assert.deepEqual(world.toasts, [["status.speakFailed", "error.localCommandMissing"]]);
+});
+
+test("passes parsed local program arguments and rejects invalid quoting", async () => {
+    {
+        const { world, speech } = createWorld({
+            args: '--script "C:\\Tools\\my wrapper.py" --voice "Mai Anh"',
+        });
+        const job = speech.speak("Short reply.", "reply:args");
+        await flush();
+        assert.equal(world.spawns.length, 1);
+        const args = world.spawns[0].spec.args;
+        assert.equal(args.length, 4);
+        assert.equal(args[0], "--script");
+        assert.equal(args[1], "C:\\Tools\\my wrapper.py");
+        assert.equal(args[2], "--voice");
+        assert.equal(args[3], "Mai Anh");
+        world.spawns[0].emit("stdout", base64Bytes(encodeBase64(wavBytes())));
+        world.spawns[0].finish({ code: 0, timedOut: false, killed: false });
+        await flush();
+        world.plays[0].resolve(true);
+        await job;
+        assert.deepEqual(world.toasts, []);
+    }
+    {
+        const { world, speech } = createWorld({ args: '--script "unclosed' });
+        await speech.speak("Short reply.", "reply:bad-args");
+        assert.equal(world.spawns.length, 0);
+        assert.deepEqual(world.toasts, [["status.speakFailed", "error.localArgsInvalid"]]);
+    }
 });

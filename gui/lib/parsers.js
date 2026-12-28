@@ -48,7 +48,7 @@ const OUTPUT_PARSERS = [
         scope: "local",
         localSource: "program",
         labelKey: "settings.localSource.program",
-        capabilities: { binary: true },
+        capabilities: { binary: true, arguments: true },
         ready(settings) {
             return Boolean(String(settings.speak.localCommand || "").trim());
         },

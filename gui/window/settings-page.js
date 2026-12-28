@@ -39,6 +39,7 @@ function registerSettingsPage(rt, deps) {
         localServerSpeed: rt.ctx.CreateEditor(
             initial.speak.localServerSpeed === null ? "" : String(initial.speak.localServerSpeed)
         ),
+        localArgs: rt.ctx.CreateEditor(initial.speak.localArgs),
     };
 
     const state = {
@@ -90,6 +91,9 @@ function registerSettingsPage(rt, deps) {
     });
     bindText(editors.localCommand, (draft, text) => {
         draft.speak.localCommand = text;
+    });
+    bindText(editors.localArgs, (draft, text) => {
+        draft.speak.localArgs = text;
     });
     bindText(editors.localServerURL, (draft, text) => {
         draft.speak.localServerURL = text;

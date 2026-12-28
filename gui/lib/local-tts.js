@@ -12,6 +12,52 @@ function normalizeLocalSource(value) {
     return value === "program" || value === "server" ? value : "system";
 }
 
+function parseArgs(text) {
+    const value = String(text || "").trim();
+    if (!value) return [];
+    const args = [];
+    let current = "";
+    let inArg = false;
+    let quote = "";
+    for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (quote) {
+            if (ch === quote) {
+                quote = "";
+            } else if (
+                quote === '"' &&
+                ch === "\\" &&
+                i + 1 < value.length &&
+                (value[i + 1] === '"' || value[i + 1] === "\\")
+            ) {
+                current += value[i + 1];
+                i++;
+            } else {
+                current += ch;
+            }
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            inArg = true;
+            continue;
+        }
+        if (/\s/.test(ch)) {
+            if (inArg) {
+                args.push(current);
+                current = "";
+                inArg = false;
+            }
+            continue;
+        }
+        current += ch;
+        inArg = true;
+    }
+    if (quote) return null;
+    if (inArg) args.push(current);
+    return args;
+}
+
 function cleanBase64(text) {
     const clean = String(text || "").replace(/\s+/g, "");
     if (!clean || clean.length % 4 !== 0) return null;
@@ -35,6 +81,7 @@ module.exports = {
     MAX_STDOUT_BYTES,
     MAX_STDERR_BYTES,
     normalizeLocalSource,
+    parseArgs,
     cleanBase64,
     base64ByteLength,
     validWavBytes,

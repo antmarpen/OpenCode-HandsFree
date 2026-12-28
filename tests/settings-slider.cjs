@@ -250,6 +250,19 @@ test("local audio source chooses system voices or a live-edited local TTS progra
     assert.equal(find(commandRow, (item) => item.kind === "button"), null);
     field.props.editor.SetText("C:\\Tools\\local-tts.exe");
     assert.equal(getValue().speak.localCommand, "C:\\Tools\\local-tts.exe");
+    const argsField = find(
+        find(
+            tree,
+            (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-args"
+        ),
+        (item) => item.kind === "field"
+    );
+    assert.equal(argsField.props.placeholder, "--model C:\\Tools\\model.onnx");
+    argsField.props.editor.SetText('--model "C:\\Tools\\model with space.onnx"');
+    assert.equal(
+        getValue().speak.localArgs,
+        '--model "C:\\Tools\\model with space.onnx"'
+    );
     assert.equal(
         find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-voice"),
         null

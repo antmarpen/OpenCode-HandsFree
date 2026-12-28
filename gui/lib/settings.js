@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
         localVoice: "",
         localRate: 1,
         localCommand: "",
+        localArgs: "",
         localServerURL: "",
         localServerModel: "",
         localServerVoice: "",

@@ -39,12 +39,12 @@ function createLocalSpeech(rt) {
         active.clear();
     }
 
-    async function synthesize(text, program) {
+    async function synthesize(text, program, args = []) {
         let handle;
         try {
             handle = rt.Process.Spawn({
                 program,
-                args: [],
+                args: Array.isArray(args) ? args.slice() : [],
                 stdin: text,
                 timeout: TIMEOUT_SECONDS,
                 encoding: "bytes",

@@ -413,6 +413,18 @@ function createSettingsView(rt, deps) {
                     })
                 );
             }
+            if (outputCaps.arguments) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-args",
+                        title: rt.I18n.T("settings.localArgs"),
+                        description: rt.I18n.T("settings.localArgs.description"),
+                        placeholder: "--model C:\\Tools\\model.onnx",
+                        editor: editors.localArgs,
+                        width: 320,
+                    })
+                );
+            }
             if (outputCaps.voicePicker) {
                 outputRows.push(
                     controls.pickerRow(rt, {
