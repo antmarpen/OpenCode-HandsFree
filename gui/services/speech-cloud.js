@@ -24,13 +24,12 @@ async function speakCloud(rt, input, apiKey) {
     };
     const speed = normalizeCloudSpeed(input.speed);
     if (speed !== null) body.speed = speed;
+    const headers = { "Content-Type": "application/json" };
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     const response = await rt.Http.FetchAsync({
         url: endpoint(input.url, "audio/speech"),
         method: "POST",
-        headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify(body),
         responseType: "bytes",
         timeout: 120,

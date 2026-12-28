@@ -12,6 +12,8 @@ const {
     snapRate,
 } = require("../lib/speech-options");
 const { COLOR_PRESETS, INK_PRESETS, normalizeColor } = require("../lib/control-color");
+const { normalizeLocalSource } = require("../lib/local-tts");
+const { inputAdapterFor, outputAdapterFor, localOutputAdapters } = require("../lib/adapters");
 
 /** @type {UiTextProps} */
 const HINT = {
@@ -224,7 +226,8 @@ function createSettingsView(rt, deps) {
             }),
         ];
 
-        if (s.inputEngine === "local") {
+        const inputCaps = inputAdapterFor(s).capabilities;
+        if (inputCaps.binary) {
             inputRows.push(
                 controls.textRow(rt, {
                     id: "voice-binary",
@@ -232,7 +235,11 @@ function createSettingsView(rt, deps) {
                     description: rt.I18n.T("settings.binary.description"),
                     placeholder: "C:\\Tools\\whisper.cpp\\whisper-cli.exe",
                     editor: editors.binary,
-                }),
+                })
+            );
+        }
+        if (inputCaps.modelPath) {
+            inputRows.push(
                 controls.textRow(rt, {
                     id: "voice-model-local",
                     title: rt.I18n.T("settings.model"),
@@ -241,7 +248,8 @@ function createSettingsView(rt, deps) {
                     editor: editors.localModel,
                 })
             );
-        } else {
+        }
+        if (inputCaps.provider) {
             inputRows.push(
                 controls.selectRow(rt, {
                     id: "voice-transcribe-provider",
@@ -252,32 +260,34 @@ function createSettingsView(rt, deps) {
                     onChange: (value) => selectProvider("transcribe", value),
                 })
             );
-            if (!s.transcribe.provider || !providerBaseURL(s.transcribe.provider)) {
-                inputRows.push(
-                    controls.textRow(rt, {
-                        id: "voice-transcribe-url",
-                        title: rt.I18n.T("settings.url"),
-                        description: rt.I18n.T("settings.url.description"),
-                        placeholder: "https://api.openai.com/v1",
-                        editor: editors.transcribeURL,
-                        width: 280,
-                    })
-                );
-            }
-            if (!s.transcribe.provider) {
-                inputRows.push(
-                    controls.secretRow(rt, {
-                        id: "voice-key-transcribe",
-                        title: rt.I18n.T("settings.apiKey"),
-                        description: rt.I18n.T("settings.apiKey.description"),
-                        configured: secretState.configured("transcribe"),
-                        editor: editors.secretTranscribe,
-                        onSave: () => void actions.saveSecret("transcribe", editors.secretTranscribe),
-                        onRemove: () =>
-                            void actions.removeSecret("transcribe", editors.secretTranscribe),
-                    })
-                );
-            }
+        }
+        if (inputCaps.url && (!s.transcribe.provider || !providerBaseURL(s.transcribe.provider))) {
+            inputRows.push(
+                controls.textRow(rt, {
+                    id: "voice-transcribe-url",
+                    title: rt.I18n.T("settings.url"),
+                    description: rt.I18n.T("settings.url.description"),
+                    placeholder: "https://api.openai.com/v1",
+                    editor: editors.transcribeURL,
+                    width: 280,
+                })
+            );
+        }
+        if (inputCaps.apiKey && !s.transcribe.provider) {
+            inputRows.push(
+                controls.secretRow(rt, {
+                    id: "voice-key-transcribe",
+                    title: rt.I18n.T("settings.apiKey"),
+                    description: rt.I18n.T("settings.apiKey.description"),
+                    configured: secretState.configured("transcribe"),
+                    editor: editors.secretTranscribe,
+                    onSave: () => void actions.saveSecret("transcribe", editors.secretTranscribe),
+                    onRemove: () =>
+                        void actions.removeSecret("transcribe", editors.secretTranscribe),
+                })
+            );
+        }
+        if (inputCaps.modelPicker) {
             inputRows.push(
                 controls.pickerRow(rt, {
                     id: "voice-transcribe-model",
@@ -292,15 +302,17 @@ function createSettingsView(rt, deps) {
                 })
             );
         }
-        inputRows.push(
-            controls.textRow(rt, {
-                id: "voice-language",
-                title: rt.I18n.T("settings.language"),
-                description: rt.I18n.T("settings.language.description"),
-                placeholder: "auto",
-                editor: editors.language,
-            })
-        );
+        if (inputCaps.language) {
+            inputRows.push(
+                controls.textRow(rt, {
+                    id: "voice-language",
+                    title: rt.I18n.T("settings.language"),
+                    description: rt.I18n.T("settings.language.description"),
+                    placeholder: "auto",
+                    editor: editors.language,
+                })
+            );
+        }
         inputSections.push(
             ui.settingsList(
                 { key: "voice-section-input-model", title: rt.I18n.T("settings.section.inputModel") },
@@ -371,19 +383,52 @@ function createSettingsView(rt, deps) {
         ];
 
         if (s.outputEngine === "local") {
-            outputRows.push(
-                controls.switchRow(rt, {
-                    id: "voice-speak-local",
-                    title: rt.I18n.T("settings.localEnabled"),
-                    description: rt.I18n.T("settings.localEnabled.description"),
-                    checked: s.speak.localEnabled,
-                    onChange: (value) =>
-                        updateSettings((draft) => {
-                            draft.speak.localEnabled = value;
-                        }),
-                })
-            );
-            if (s.speak.localEnabled) {
+            const localSource = normalizeLocalSource(s.speak.localSource);
+            const outputCaps = outputAdapterFor(s).capabilities;
+            const localAdapters = localOutputAdapters();
+            if (localAdapters.length > 1) {
+                outputRows.push(
+                    controls.selectRow(rt, {
+                        id: "voice-speak-local-source",
+                        title: rt.I18n.T("settings.localSource"),
+                        description: rt.I18n.T("settings.localSource.description"),
+                        value: localSource,
+                        options: localAdapters.map((adapter) => ({
+                            value: adapter.localSource,
+                            label: rt.I18n.T(adapter.labelKey),
+                        })),
+                        onChange: (value) =>
+                            updateSettings((draft) => {
+                                draft.speak.localSource = normalizeLocalSource(value);
+                            }),
+                    })
+                );
+            }
+            if (outputCaps.binary) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-command",
+                        title: rt.I18n.T("settings.localCommand"),
+                        description: rt.I18n.T("settings.localCommand.description"),
+                        placeholder: "C:\\Tools\\local-tts.exe",
+                        editor: editors.localCommand,
+                        width: 320,
+                    })
+                );
+            }
+            if (outputCaps.arguments) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-args",
+                        title: rt.I18n.T("settings.localArgs"),
+                        description: rt.I18n.T("settings.localArgs.description"),
+                        placeholder: "--model C:\\Tools\\model.onnx",
+                        editor: editors.localArgs,
+                        width: 320,
+                    })
+                );
+            }
+            if (outputCaps.voicePicker) {
                 outputRows.push(
                     controls.pickerRow(rt, {
                         id: "voice-speak-voice",
@@ -394,7 +439,11 @@ function createSettingsView(rt, deps) {
                         loading: state.loadingVoices,
                         options: state.voiceOptions,
                         onOpen: () => openVoicePicker(),
-                    }),
+                    })
+                );
+            }
+            if (outputCaps.rate) {
+                outputRows.push(
                     controls.sliderRow(rt, {
                         id: "voice-speak-rate",
                         title: rt.I18n.T("settings.rate"),
@@ -407,6 +456,72 @@ function createSettingsView(rt, deps) {
                         placeholder: "1",
                         onChange: (value) =>
                             setSliderValue("localRate", editors.localRate, value),
+                    })
+                );
+            }
+            if (outputCaps.url) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-local-server-url",
+                        title: rt.I18n.T("settings.localServerURL"),
+                        description: rt.I18n.T("settings.localServerURL.description"),
+                        placeholder: "http://127.0.0.1:8000/v1",
+                        editor: editors.localServerURL,
+                        width: 320,
+                    })
+                );
+            }
+            if (outputCaps.model) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-local-server-model",
+                        title: rt.I18n.T("settings.localServerModel"),
+                        description: rt.I18n.T("settings.localServerModel.description"),
+                        placeholder: "model-id",
+                        editor: editors.localServerModel,
+                    })
+                );
+            }
+            if (outputCaps.voice) {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-local-server-voice",
+                        title: rt.I18n.T("settings.localServerVoice"),
+                        description: rt.I18n.T("settings.localServerVoice.description"),
+                        placeholder: rt.I18n.T("settings.voice"),
+                        editor: editors.localServerVoice,
+                    })
+                );
+            }
+            if (outputCaps.format) {
+                outputRows.push(
+                    controls.selectRow(rt, {
+                        id: "voice-speak-local-server-format",
+                        title: rt.I18n.T("settings.localServerFormat"),
+                        description: rt.I18n.T("settings.localServerFormat.description"),
+                        value: normalizeFormat(s.speak.localServerFormat),
+                        options: formatOptions(),
+                        onChange: (value) =>
+                            updateSettings((draft) => {
+                                draft.speak.localServerFormat = normalizeFormat(value);
+                            }),
+                    })
+                );
+            }
+            if (outputCaps.speed) {
+                outputRows.push(
+                    controls.sliderRow(rt, {
+                        id: "voice-speak-local-server-speed",
+                        title: rt.I18n.T("settings.localServerSpeed"),
+                        description: rt.I18n.T("settings.localServerSpeed.description"),
+                        editor: editors.localServerSpeed,
+                        value: normalizeCloudSpeed(s.speak.localServerSpeed) ?? 1,
+                        min: MIN_RATE,
+                        max: MAX_RATE,
+                        step: RATE_STEP,
+                        placeholder: "1",
+                        onChange: (value) =>
+                            setSliderValue("localServerSpeed", editors.localServerSpeed, value),
                     })
                 );
             }

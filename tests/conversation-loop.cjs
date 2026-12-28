@@ -107,7 +107,7 @@ function createWorld(options = {}) {
                 provider: "prov",
                 cloudURL: "",
             },
-            speak: { cloudModel: "tts", provider: "prov", cloudURL: "", localEnabled: false },
+            speak: { cloudModel: "tts", provider: "prov", cloudURL: "" },
             conversation: { silenceMs: 1000, default: true, suspendOnBlur: false },
         },
     };
