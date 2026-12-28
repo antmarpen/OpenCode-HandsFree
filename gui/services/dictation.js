@@ -4,7 +4,7 @@ const { readFlags } = require("../lib/flags");
 const { resolveTarget } = require("../lib/target");
 const { createTurnQueue } = require("../lib/turn-queue");
 const { yieldToHost } = require("../lib/cooperate");
-const { matchWakePhrase } = require("../lib/wake-word");
+const { matchWakePhrase, isWakeAckEcho } = require("../lib/wake-word");
 const { matchVoiceCommand } = require("../lib/voice-commands");
 
 /** How long conversation stays awake after the wake phrase or a delivered turn. */
@@ -294,6 +294,8 @@ function createDictation(rt, deps) {
             const result = await deps.transcribe(audio, settings);
             if (gen !== generation) return;
             let text = String((result && result.text) || "").trim();
+            // Never send our own wake acknowledgement, picked up by the microphone.
+            if (currentMode === "conversation" && isWakeAckEcho(text)) return;
             if (currentMode === "conversation" && (settings.conversation || {}).wakeWord) {
                 const now = rt.System.Now();
                 if (now > awakeUntil) {
@@ -303,6 +305,16 @@ function createDictation(rt, deps) {
                     text = match.command;
                     if (!text) {
                         rt.Toast.Info(rt.I18n.T("status.wakeHeard"));
+                        // Short spoken acknowledgement so the user knows it woke up.
+                        // The echo of this phrase is dropped by isWakeAckEcho below,
+                        // and the echo guard raises the barge-in threshold while it plays.
+                        if (
+                            settings.conversation.wakeAck !== false &&
+                            deps.speech &&
+                            deps.speech.acknowledge
+                        ) {
+                            await deps.speech.acknowledge(rt.I18n.T("status.wakeAck"));
+                        }
                         return;
                     }
                 } else {
