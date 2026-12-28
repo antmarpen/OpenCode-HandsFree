@@ -147,13 +147,15 @@ function createSpeech(rt, credentials) {
         }
     }
 
-    async function perform(text, id, ticket) {
+    async function perform(text, id, ticket, remember = true) {
         const clean = plainText(text);
         if (!clean) return;
 
         currentID = id;
-        lastText = clean;
-        caption = clean;
+        if (remember) {
+            lastText = clean;
+            caption = clean;
+        }
         rt.refresh();
         setSpeaking(true);
         try {
@@ -264,6 +266,24 @@ function createSpeech(rt, credentials) {
         return job;
     }
 
+    /**
+     * Speaks a short wake acknowledgement through the configured TTS path. It is
+     * not remembered as the last reply, so "repeat" never re-reads it.
+     */
+    function acknowledge(text) {
+        if (!text || speaking) return Promise.resolve(false);
+        const id = `wake-ack:${rt.System.Now()}:${rt.System.RandomId()}`;
+        if (!rt.claim(id)) return Promise.resolve(false);
+        const ticket = generation;
+        const job = queue.then(async () => {
+            if (ticket !== generation) return false;
+            await perform(text, id, ticket, false);
+            return true;
+        });
+        queue = job.catch(() => false);
+        return job;
+    }
+
     /** Lowers the reply while the user talks, so it does not cover their voice. */
     function duck() {
         if (setLiveVolume(DUCKED_VOLUME)) return;
@@ -318,6 +338,7 @@ function createSpeech(rt, credentials) {
 
     return {
         speak,
+        acknowledge,
         speaking: () => speaking,
         caption: () => caption,
         repeatLast,
