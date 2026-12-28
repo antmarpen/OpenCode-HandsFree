@@ -85,11 +85,16 @@ while ($true) {
     if ($result.Confidence -lt $confidence) { continue }
     if (((Get-Date) - $lastLaunch).TotalSeconds -lt $cooldown) { continue }
     $lastLaunch = Get-Date
-    Write-Host "Heard '$($result.Text)' ($([Math]::Round($result.Confidence, 2))) - opening OpenCode Desktop"
-    $exe = Find-OpenCodeDesktop
-    if ($exe) {
-        Start-Process $exe
+    Write-Host "Heard '$($result.Text)' ($([Math]::Round($result.Confidence, 2))) - launching OpenCode ($($config.target))"
+    if ($config.target -eq "cli") {
+        $cli = if ($config.cliCommand) { $config.cliCommand } else { "opencode" }
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", $cli
     } else {
-        Write-Warning "OpenCode Desktop not found. Set openCodeDesktopPath in $ConfigPath"
+        $exe = Find-OpenCodeDesktop
+        if ($exe) {
+            Start-Process $exe
+        } else {
+            Write-Warning "OpenCode Desktop not found. Set openCodeDesktopPath in $ConfigPath"
+        }
     }
 }
