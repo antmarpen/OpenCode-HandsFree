@@ -58,6 +58,8 @@ module.exports = plugin.defineWindow((ctx) => {
         transcribe,
         deliver: delivery,
         interrupt: stopSpeaking,
+        speech,
+        stopSpeaking,
     });
     const conversation = createConversation(rt, {
         dictation,
