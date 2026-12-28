@@ -1,5 +1,7 @@
 const { encodeBase64 } = require("../lib/base64");
 const { yieldToHost } = require("../lib/cooperate");
+const { buildMultipart } = require("../lib/multipart");
+const { endpoint } = require("../lib/urls");
 
 const TIMEOUT_SECONDS = 180;
 /** Multiple of 3 bytes so each chunk is encoded independently without padding. */
@@ -125,4 +127,42 @@ async function transcribeLocal(rt, audio, input) {
     return String(output.stdout || "").trim();
 }
 
-module.exports = { transcribeLocal, windowsScript, posixScript };
+/**
+ * Transcribes through a running whisper.cpp server (`whisper-server -m model`).
+ * The model stays loaded in that process, so turns skip the per-utterance
+ * process start and model load of the CLI path. The host Process API is
+ * one-shot with text stdin, so the plugin cannot keep whisper-cli itself warm;
+ * a user-run server is the supported warm path.
+ */
+async function transcribeLocalServer(rt, audio, input) {
+    const boundary = `----OpenCodeHandsFree${rt.System.RandomId().replace(/-/g, "")}`;
+    const fields = [["response_format", "json"]];
+    if (input.language && input.language !== "auto") fields.push(["language", input.language]);
+    const body = buildMultipart(boundary, fields, {
+        field: "file",
+        filename: "audio.wav",
+        contentType: "audio/wav",
+        bytes: audio,
+    });
+    const response = await rt.Http.FetchAsync({
+        url: endpoint(input.url, "inference"),
+        method: "POST",
+        headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+        bytes: body,
+        timeout: TIMEOUT_SECONDS,
+    });
+    if (!response.ok) {
+        const detail =
+            response.status === 0
+                ? response.error || rt.I18n.T("error.network")
+                : `HTTP ${response.status}: ${(response.text || "").slice(0, 300)}`;
+        throw new Error(`${rt.I18n.T("error.whisperFailed")}: ${detail}`);
+    }
+    let result = response.json;
+    if (!result && response.text) {
+        try { result = JSON.parse(response.text); } catch { result = {}; }
+    }
+    return result && typeof result.text === "string" ? result.text.trim() : "";
+}
+
+module.exports = { transcribeLocal, transcribeLocalServer, windowsScript, posixScript };
