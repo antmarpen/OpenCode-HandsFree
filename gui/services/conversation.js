@@ -2,6 +2,7 @@ const { readFlags } = require("../lib/flags");
 const { resolveTarget, targetKey } = require("../lib/target");
 const { createDraftHandoff } = require("../lib/draft-handoff");
 const { rmsToLevel } = require("../lib/meter");
+const { isIdleExpired } = require("../lib/conversation-idle");
 
 /** How often the driver reads the microphone level. */
 const TICK_MS = 40;
@@ -51,6 +52,7 @@ function createConversation(rt, deps) {
     let ducked = false;
     let nextListenAt = 0;
     let opening = false;
+    let lastActivityAt = 0;
     let closing = false;
 
     function setPhase(value) {
@@ -170,6 +172,7 @@ function createConversation(rt, deps) {
         if (runningValue && runOwner !== key) pause();
         if (runningValue) return;
         stopSpeaking();
+        lastActivityAt = rt.System.Now();
         runOwner = key;
         engaged.add(runOwner);
         draftTurnPending = false;
@@ -272,6 +275,27 @@ function createConversation(rt, deps) {
             }
         }
 
+        const idleNow = rt.System.Now();
+        if (
+            !speech.speaking() &&
+            !dictation.working() &&
+            !heard &&
+            isIdleExpired(
+                idleNow,
+                lastActivityAt,
+                rt.settings.get().conversation.idleTimeoutMinutes
+            )
+        ) {
+            // Long silence: stop listening entirely (idle / wake-only via the
+            // companion listener or a manual start) instead of holding the mic.
+            engaged.delete(key);
+            if (runOwner === key) runOwner = undefined;
+            halt();
+            rt.Toast.Info(rt.I18n.T("status.idleStopped"));
+            return;
+        }
+        if (speech.speaking() || dictation.working()) lastActivityAt = idleNow;
+
         if (!dictation.recording()) {
             listen();
             setPhase(closing ? "transcribing" : "listening");
@@ -326,6 +350,7 @@ function createConversation(rt, deps) {
             turnVoiceMs += TICK_MS;
             voiceLastAt = now;
             lastVoice = now;
+            lastActivityAt = now;
         }
 
         if (playing && voiced) {
