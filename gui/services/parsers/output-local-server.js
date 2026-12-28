@@ -1,5 +1,6 @@
 const { safeURL, isLoopbackURL } = require("../../lib/urls");
 const { normalizeFormat, normalizeCloudSpeed } = require("../../lib/speech-options");
+const { normalizeWav } = require("../../lib/wav");
 const { speakCloud } = require("../speech-cloud");
 
 function createOutputLocalServerParser(rt) {
@@ -22,7 +23,11 @@ function createOutputLocalServerParser(rt) {
                     rt,
                     { text: part, url, model, voice, format, speed },
                     ""
-                );
+                ).then((result) => {
+                    const bytes = normalizeWav(result.bytes);
+                    if (!bytes) throw new Error(rt.I18n.T("error.localServerBadAudio"));
+                    return { bytes, mime: "audio/wav" };
+                });
                 // Cancellation may skip awaiting this promise; keep its rejection handled.
                 pending.catch(() => {});
                 return pending;

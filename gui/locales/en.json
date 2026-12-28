@@ -184,6 +184,7 @@
   "error.localServerURLMissing": "The local speech server URL is not configured",
   "error.localServerURLNotLocal": "The local speech server must be a loopback HTTP(S) address",
   "error.localServerModelMissing": "The local speech server model is not configured",
+  "error.localServerBadAudio": "The local speech server did not return valid WAV audio",
   "error.network": "Network error",
   "error.timedOut": "Timed out",
   "error.exitCode": "exit code {{code}}"

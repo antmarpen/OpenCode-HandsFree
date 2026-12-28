@@ -184,6 +184,7 @@
   "error.localServerURLMissing": "La URL del servidor de voz local no está configurada",
   "error.localServerURLNotLocal": "El servidor de voz local debe usar una dirección HTTP(S) de loopback",
   "error.localServerModelMissing": "El modelo del servidor de voz local no está configurado",
+  "error.localServerBadAudio": "El servidor de voz local no devolvió un WAV válido",
   "error.network": "Error de red",
   "error.timedOut": "Tiempo agotado",
   "error.exitCode": "c?digo de salida {{code}}"

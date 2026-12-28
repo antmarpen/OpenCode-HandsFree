@@ -43,6 +43,30 @@ function deferred() {
     return { promise, resolve, reject };
 }
 
+function wavBytes(count = 32) {
+    const dataLength = count * 2;
+    const out = new Uint8Array(44 + dataLength);
+    const view = new DataView(out.buffer);
+    const put = (offset, text) => {
+        for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    put(0, "RIFF");
+    view.setUint32(4, 36 + dataLength, true);
+    put(8, "WAVE");
+    put(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 16000, true);
+    view.setUint32(28, 32000, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    put(36, "data");
+    view.setUint32(40, dataLength, true);
+    for (let i = 0; i < count; i++) view.setInt16(44 + i * 2, (i + 1) * 100, true);
+    return out;
+}
+
 function createWorld(overrides = {}) {
     const world = {
         requests: [],
@@ -95,7 +119,7 @@ function createWorld(overrides = {}) {
 
 test("local OpenAI-compatible server speaks through the shared clip player without auth", async () => {
     const { world, speech } = createWorld();
-    const bytes = new Uint8Array([82, 73, 70, 70]);
+    const bytes = wavBytes();
     const job = speech.speak("Hola.", "reply:local-server");
     await flush();
     assert.equal(world.requests.length, 1);
@@ -121,10 +145,54 @@ test("local OpenAI-compatible server speaks through the shared clip player witho
     await flush();
     assert.equal(world.plays.length, 1);
     assert.equal(world.plays[0].mime, "audio/wav");
+    assert.equal(world.plays[0].bytes.byteLength, bytes.byteLength);
     world.plays[0].resolve(true);
     await job;
     assert.deepEqual(world.toasts, []);
     assert.equal(speech.speaking(), false);
+});
+
+test("local server parser fixes streaming WAV sizes and rejects invalid audio", async () => {
+    {
+        const { world, speech } = createWorld();
+        const bytes = wavBytes();
+        const view = new DataView(bytes.buffer);
+        view.setUint32(4, 0xffffffff, true);
+        view.setUint32(40, 0xffffffff, true);
+        const job = speech.speak("Hola.", "reply:stream-wav");
+        await flush();
+        world.requests[0].resolve({
+            ok: true,
+            status: 200,
+            bytes,
+            headers: { "content-type": "audio/wav" },
+        });
+        await flush();
+        assert.equal(world.plays.length, 1);
+        const played = world.plays[0].bytes;
+        const playedView = new DataView(played.buffer, played.byteOffset, played.byteLength);
+        assert.equal(playedView.getUint32(4, true), played.byteLength - 8);
+        assert.equal(playedView.getUint32(40, true), played.byteLength - 44);
+        world.plays[0].resolve(true);
+        await job;
+        assert.deepEqual(world.toasts, []);
+    }
+    {
+        const { world, speech } = createWorld();
+        const job = speech.speak("Hola.", "reply:bad-audio");
+        await flush();
+        world.requests[0].resolve({
+            ok: true,
+            status: 200,
+            bytes: new Uint8Array([1, 2, 3]),
+            headers: { "content-type": "audio/wav" },
+        });
+        await job;
+        assert.equal(world.plays.length, 0);
+        assert.deepEqual(world.toasts, [
+            ["status.speakFailed", "error.localServerBadAudio"],
+        ]);
+    }
 });
 
 test("local server parser rejects non-loopback URLs and missing configuration", async () => {
