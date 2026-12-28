@@ -5,6 +5,7 @@ const { resolveTarget } = require("../lib/target");
 const { createTurnQueue } = require("../lib/turn-queue");
 const { yieldToHost } = require("../lib/cooperate");
 const { matchWakePhrase } = require("../lib/wake-word");
+const { matchVoiceCommand } = require("../lib/voice-commands");
 
 /** How long conversation stays awake after the wake phrase or a delivered turn. */
 const WAKE_AWAKE_MS = 60000;
@@ -58,6 +59,7 @@ function createDictation(rt, deps) {
     const turns = createTurnQueue(8);
     let drainingGeneration;
     let awakeUntil = 0;
+    let lastHeard = "";
 
     const stateChanged = () => rt.refresh();
 
@@ -311,6 +313,30 @@ function createDictation(rt, deps) {
                 if (!quiet) rt.Toast.Info(rt.I18n.T("status.noSpeech"));
                 return;
             }
+            lastHeard = text;
+            rt.refresh();
+            if (
+                currentMode === "conversation" &&
+                (settings.conversation || {}).voiceCommands !== false &&
+                deps.speech
+            ) {
+                const command = matchVoiceCommand(text);
+                if (command === "stop") {
+                    if (deps.stopSpeaking) deps.stopSpeaking();
+                    return;
+                }
+                if (command === "repeat") {
+                    if (!deps.speech.repeatLast()) {
+                        rt.Toast.Info(rt.I18n.T("status.nothingToRepeat"));
+                    }
+                    return;
+                }
+                if (command === "slower" || command === "faster") {
+                    const rate = deps.speech.adjustRate(command === "slower" ? 0.85 : 1.18);
+                    rt.Toast.Info(rt.I18n.T("status.rateChanged", { rate: rate.toFixed(2) }));
+                    return;
+                }
+            }
             if (session) {
                 const send =
                     currentMode === "conversation" || readFlags(rt, session).conversation;
@@ -348,6 +374,7 @@ function createDictation(rt, deps) {
         level: () => level,
         alive: () => Boolean(handle && handle.Recording()),
         captureStartedAt: () => capturedAt,
+        lastHeard: () => lastHeard,
         toggle: async () => {
             if (handle) await finishCurrent(null);
             else await start("manual", true);
