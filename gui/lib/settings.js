@@ -19,6 +19,10 @@ const DEFAULT_SETTINGS = {
         /** Only send conversation turns after this phrase is heard. */
         wakeWord: false,
         wakePhrase: "hey opencode",
+        /** Intercept stop/repeat/slower/faster instead of sending them to the agent. */
+        voiceCommands: true,
+        /** Show the latest heard/spoken text next to the floating control. */
+        captions: true,
     },
     transcribe: {
         inputDevice: "",
