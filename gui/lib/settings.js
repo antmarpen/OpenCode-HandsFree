@@ -14,6 +14,8 @@ const DEFAULT_SETTINGS = {
         default: false,
         silenceMs: 1200,
         suspendOnBlur: true,
+        /** Raise the voice threshold while a reply plays so speakers do not self-trigger. */
+        echoGuard: true,
     },
     transcribe: {
         inputDevice: "",
@@ -28,6 +30,8 @@ const DEFAULT_SETTINGS = {
     speak: {
         localEnabled: false,
         localVoice: "",
+        /** Optional local TTS command (e.g. a VieNeu-TTS wrapper); empty uses the OS voice. */
+        localCommand: "",
         localRate: 1,
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
