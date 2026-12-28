@@ -191,7 +191,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Model download: pick tiny (78 MB), base (148 MB) or small (488 MB), set the model path, then press **Download**. Nothing downloads until you press it; the file comes from `ggerganov/whisper.cpp` on Hugging Face and its size and SHA-256 are verified before it is moved into place.
 - Voice commands (on by default): in conversation mode, saying stop / repeat / slower / faster (English, Vietnamese or Spanish, whole utterance) controls playback instead of reaching the agent.
 - Live captions (on by default): the latest heard or spoken text shows next to the floating control.
-- Background wake listener (Windows, optional): see `companion/` — say "hey opencode" to open OpenCode Desktop; uses built-in Windows speech recognition, optional auto-start.
+- Background wake listener (Windows, optional): see `companion/` — say "hey opencode" to open OpenCode Desktop or the OpenCode CLI (configurable target); PowerShell and Rust versions, built-in Windows speech recognition, optional auto-start.
 - Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
 ## Development
