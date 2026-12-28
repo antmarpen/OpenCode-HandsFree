@@ -4,13 +4,16 @@
 //! native half. It drives the built-in Windows speech recognizer
 //! (System.Speech) through a one-shot PowerShell grammar containing only the
 //! wake phrases, so there is no model download and the binary stays tiny.
-//! On a match it launches OpenCode Desktop or the OpenCode CLI, per config.
+//! On a match it launches OpenCode Desktop, the OpenCode CLI, or the OpenCode
+//! web UI in the browser, per config.
 //!
 //! Honest limit: it opens the app/terminal; it cannot press the conversation
 //! button inside OpenCode Desktop (no external plugin API).
 
+mod audio;
 mod config;
 mod phrase;
+mod sha256;
 
 use config::{parse_config, Config, Target};
 use std::path::PathBuf;
@@ -85,6 +88,19 @@ fn launch(config: &Config) {
             }
             eprintln!("OpenCode Desktop not found; set openCodeDesktopPath in the config.");
         }
+        Target::Web => {
+            // Open the local OpenCode web UI in the default browser.
+            let _ = Command::new("powershell.exe")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    &format!(
+                        "Start-Process '{}'",
+                        config.web_url.replace('\'', "''")
+                    ),
+                ])
+                .spawn();
+        }
         Target::Cli => {
             // New terminal window running the OpenCode CLI.
             let _ = Command::new("powershell.exe")
@@ -101,7 +117,74 @@ fn launch(config: &Config) {
     }
 }
 
+/// Native utility subcommands (work on any OS): the hot paths the plugin
+/// must do in JS because the host only loads Psychoscript, available in Rust
+/// for companion/tooling use. Returns true when a subcommand ran.
+fn run_utility(args: &[String]) -> bool {
+    match args.get(1).map(String::as_str) {
+        Some("verify-model") => {
+            let (Some(file), Some(digest), Some(bytes)) =
+                (args.get(2), args.get(3), args.get(4))
+            else {
+                eprintln!("usage: verify-model <file> <sha256> <bytes>");
+                std::process::exit(2);
+            };
+            let data = std::fs::read(file).unwrap_or_else(|e| {
+                eprintln!("cannot read {file}: {e}");
+                std::process::exit(2);
+            });
+            let expected: u64 = bytes.parse().unwrap_or_else(|_| {
+                eprintln!("bytes must be a number");
+                std::process::exit(2);
+            });
+            match sha256::verify_model(&data, digest, expected) {
+                Ok(()) => println!("ok: {file} matches size and sha256"),
+                Err(e) => {
+                    eprintln!("verification failed: {e}");
+                    std::process::exit(1);
+                }
+            }
+            true
+        }
+        Some("wav-peak") => {
+            let Some(file) = args.get(2) else {
+                eprintln!("usage: wav-peak <file.wav>");
+                std::process::exit(2);
+            };
+            let data = std::fs::read(file).unwrap_or_else(|e| {
+                eprintln!("cannot read {file}: {e}");
+                std::process::exit(2);
+            });
+            match audio::wav_peak(&data) {
+                Some(peak) => println!("{peak:.6}"),
+                None => {
+                    eprintln!("not a supported PCM WAV");
+                    std::process::exit(1);
+                }
+            }
+            true
+        }
+        Some("base64") => {
+            let Some(file) = args.get(2) else {
+                eprintln!("usage: base64 <file>");
+                std::process::exit(2);
+            };
+            let data = std::fs::read(file).unwrap_or_else(|e| {
+                eprintln!("cannot read {file}: {e}");
+                std::process::exit(2);
+            });
+            println!("{}", audio::base64_encode(&data));
+            true
+        }
+        _ => false,
+    }
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if run_utility(&args) {
+        return;
+    }
     if !cfg!(windows) {
         eprintln!("opencode-wake-listener currently supports Windows only (System.Speech).");
         std::process::exit(1);
