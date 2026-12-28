@@ -21,7 +21,7 @@ Hands-free bidirectional voice for **OpenCode Desktop 2.6.4+**: native Psychoscr
 - **Platform**: only Windows has been tested at runtime. The macOS and Linux local engine paths exist in the code but have not been verified; CI only checks typechecking and GUI checks on Linux.
 - **Node.js** `20.19+` or `22.12+` for development and typechecking.
 - **Local dictation** (optional): a speech-to-text CLI compatible with `whisper.cpp` (`whisper-cli`, `main.exe`, ...) and a `ggml-*.bin` model. The plugin records 16 kHz mono WAV, so no ffmpeg is needed.
-- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux.
+- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux, or a local TTS command (see below).
 - **Cloud** (optional): any provider that implements the OpenAI `/audio/transcriptions` and `/audio/speech` contract.
 
 ## Versioning and Desktop support
@@ -172,6 +172,8 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
 - Cloud: model, voice, speed and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3. The speed slider and numeric field accept 0.25–4; an empty field uses the provider default. Long replies prefetch the next chunk while the current one plays.
 - Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
+- Local TTS command (optional): set **Local TTS command** to a program such as a [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) wrapper for a natural Vietnamese voice instead of the OS voice. The command receives each text chunk as UTF-8 on stdin and must print base64-encoded WAV audio to stdout; the next chunk is synthesized while the current one plays. Leave it empty to use the system voice. Only run commands you trust: the plugin executes the configured program with your user permissions.
+- Fast reading mode (optional): reads about 35% faster and starts with a very short first chunk so audio begins almost immediately.
 - **Test** plays a short sample with the current output settings.
 
 * * *
@@ -183,6 +185,17 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Start new chats in conversation mode.
 - Silence after speech that closes a turn (1200 ms by default).
 - Close the microphone while the window is not focused.
+- Echo guard (on by default): while a reply plays, only clearly louder sound counts as your voice, so speakers are less likely to interrupt themselves. Turn it off with headphones if barge-in feels hard.
+- Wake phrase (optional): conversation turns are only sent after the configured phrase (default "hey opencode"); say it alone or followed by the command, and the conversation stays awake for a minute after each turn. Matching ignores case, punctuation and diacritics. Note the microphone still captures and transcribes each turn to check for the phrase, so this gates what reaches the agent rather than saving battery.
+- Warm local transcription (optional): run `whisper-server -m <model> --port 8080` from whisper.cpp and set **Whisper server URL** to `http://127.0.0.1:8080`. The model stays loaded in that server, so turns skip starting `whisper-cli` and reloading the model. The host Process API is one-shot, so the plugin cannot keep `whisper-cli` itself warm.
+- Model download: pick tiny (78 MB), base (148 MB) or small (488 MB), set the model path, then press **Download**. Nothing downloads until you press it; the file comes from `ggerganov/whisper.cpp` on Hugging Face and its size and SHA-256 are verified before it is moved into place.
+- Voice commands (on by default): in conversation mode, saying stop / repeat / slower / faster (English, Vietnamese or Spanish, whole utterance) controls playback instead of reaching the agent.
+- Live captions (on by default): the latest heard or spoken text shows next to the floating control.
+- Wake acknowledgement (on by default): saying the wake phrase on its own gets a short spoken "mm-hmm, listening" (localized) through the configured voice; its echo is dropped instead of reaching the agent.
+- Idle timeout (5 minutes by default, 0 disables): after that much silence the conversation stops holding the microphone and returns to idle; start it again from the control or the background wake listener.
+- Adaptive noise floor (on by default, strength 1–5): conversation mode measures the steady room-noise level and raises the voice threshold above it, so a fan, traffic or café murmur does not false-trigger a turn; estimation pauses while a reply plays. This is level gating only — it does not remove noise from the audio and is not echo cancellation (AEC) or a denoise model, so loud intermittent noise can still trigger, and very loud steady noise can make quiet speech harder to detect (lower the strength then).
+- Personal vocabulary: list words and names to recognize (comma-separated, e.g. `OpenCode, VieNeu-TTS`) and optional replacements (`open code => OpenCode`) under **Settings > Voice**. The list is passed to Whisper as its initial prompt on every path that supports it (local `whisper-cli --prompt`, whisper-server, and the cloud transcription `prompt` parameter), and replacements also fix the finished transcript (case-insensitive, whole phrase).
+- Background wake listener (Windows, optional): see `companion/` — say "hey opencode" to open OpenCode Desktop, the OpenCode CLI, or the OpenCode web UI in the browser (configurable target and web URL, default `http://127.0.0.1:28894`); PowerShell and Rust versions, built-in Windows speech recognition, optional auto-start.
 - Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
 ## Development

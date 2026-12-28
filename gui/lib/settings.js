@@ -1,5 +1,6 @@
 const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
 const { normalizeCloudSpeed, normalizeLocalRate } = require("./speech-options");
+const { validNoiseStrength } = require("./noise-floor");
 
 const DEFAULT_SETTINGS = {
     controlColor: DEFAULT_CONTROL_COLOR,
@@ -14,11 +15,34 @@ const DEFAULT_SETTINGS = {
         default: false,
         silenceMs: 1200,
         suspendOnBlur: true,
+        /** Raise the voice threshold while a reply plays so speakers do not self-trigger. */
+        echoGuard: true,
+        /** Only send conversation turns after this phrase is heard. */
+        wakeWord: false,
+        wakePhrase: "hey opencode",
+        /** Intercept stop/repeat/slower/faster instead of sending them to the agent. */
+        voiceCommands: true,
+        /** Show the latest heard/spoken text next to the floating control. */
+        captions: true,
+        /** Speak a short acknowledgement when the wake phrase is heard on its own. */
+        wakeAck: true,
+        /** Stop listening after this many silent minutes; 0 keeps listening. */
+        idleTimeoutMinutes: 5,
+        /** Raise the voice threshold above the measured room noise floor. */
+        noiseGuard: true,
+        /** Margin above the noise floor, 1 (sensitive) to 5 (strict). */
+        noiseStrength: 2,
     },
     transcribe: {
         inputDevice: "",
         localBinary: "whisper-cli",
         localModel: "",
+        /** whisper.cpp server URL; when set, the model stays loaded in that server. */
+        localServerURL: "",
+        /** Model offered by the download button: tiny, base or small. */
+        downloadModel: "base",
+        /** Personal vocabulary: one word per line, or "heard => correct" pairs. */
+        vocabulary: "",
         language: "auto",
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
@@ -28,7 +52,11 @@ const DEFAULT_SETTINGS = {
     speak: {
         localEnabled: false,
         localVoice: "",
+        /** Optional local TTS command (e.g. a VieNeu-TTS wrapper); empty uses the OS voice. */
+        localCommand: "",
         localRate: 1,
+        /** Faster speech with a very short first chunk so audio starts sooner. */
+        fastMode: false,
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
         cloudModelName: "",
@@ -74,6 +102,10 @@ function validSilence(value) {
     return Number.isInteger(value) && value >= 400 && value <= 5000;
 }
 
+function validIdleTimeout(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 120;
+}
+
 function createSettings(Store) {
     const holder = Store.Value("settings", clone(DEFAULT_SETTINGS));
     const cacheable = Boolean(holder.Changed && typeof holder.Changed.Connect === "function");
@@ -88,6 +120,14 @@ function createSettings(Store) {
         settings.speak.cloudSpeed = normalizeCloudSpeed(settings.speak.cloudSpeed);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
+        }
+        if (!validIdleTimeout(settings.conversation.idleTimeoutMinutes)) {
+            settings.conversation.idleTimeoutMinutes =
+                DEFAULT_SETTINGS.conversation.idleTimeoutMinutes;
+        }
+        if (!validNoiseStrength(settings.conversation.noiseStrength)) {
+            settings.conversation.noiseStrength =
+                DEFAULT_SETTINGS.conversation.noiseStrength;
         }
         return settings;
     }
@@ -127,4 +167,4 @@ function createSettings(Store) {
     };
 }
 
-module.exports = { DEFAULT_SETTINGS, clone, merge, createSettings, validSilence };
+module.exports = { DEFAULT_SETTINGS, clone, merge, createSettings, validSilence, validIdleTimeout };

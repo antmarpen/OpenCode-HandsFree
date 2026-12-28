@@ -1,0 +1,13 @@
+[package]
+name = "opencode-wake-listener"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight background wake listener for OpenCode HandsFree (Windows)"
+license = "MIT"
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

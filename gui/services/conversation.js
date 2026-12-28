@@ -2,11 +2,19 @@ const { readFlags } = require("../lib/flags");
 const { resolveTarget, targetKey } = require("../lib/target");
 const { createDraftHandoff } = require("../lib/draft-handoff");
 const { rmsToLevel } = require("../lib/meter");
+const { isIdleExpired } = require("../lib/conversation-idle");
+const { createNoiseFloor } = require("../lib/noise-floor");
 
 /** How often the driver reads the microphone level. */
 const TICK_MS = 40;
 /** Logarithmic meter threshold that separates voice from background silence. */
 const VOICE_LEVEL = 0.22;
+/**
+ * Higher threshold while a reply is playing (echo guard): speaker output picked up by the
+ * microphone is usually quieter than the user talking over it, so only clearly louder
+ * sound counts as voice and can duck or barge in.
+ */
+const ECHO_VOICE_LEVEL = 0.4;
 /** Voiced time needed to interrupt a spoken reply. */
 const BARGE_MS = 600;
 /** Voiced silence that resets the barge-in accumulator. */
@@ -26,6 +34,7 @@ const TURN_VOICE_MS = 600;
 function createConversation(rt, deps) {
     const { dictation, speech, status, stopSpeaking } = deps;
     const handoff = deps.handoff || createDraftHandoff();
+    const noiseFloor = createNoiseFloor(VOICE_LEVEL);
 
     let phaseValue = "idle";
     let runningValue = false;
@@ -45,6 +54,7 @@ function createConversation(rt, deps) {
     let ducked = false;
     let nextListenAt = 0;
     let opening = false;
+    let lastActivityAt = 0;
     let closing = false;
 
     function setPhase(value) {
@@ -164,6 +174,8 @@ function createConversation(rt, deps) {
         if (runningValue && runOwner !== key) pause();
         if (runningValue) return;
         stopSpeaking();
+        noiseFloor.reset();
+        lastActivityAt = rt.System.Now();
         runOwner = key;
         engaged.add(runOwner);
         draftTurnPending = false;
@@ -266,6 +278,27 @@ function createConversation(rt, deps) {
             }
         }
 
+        const idleNow = rt.System.Now();
+        if (
+            !speech.speaking() &&
+            !dictation.working() &&
+            !heard &&
+            isIdleExpired(
+                idleNow,
+                lastActivityAt,
+                rt.settings.get().conversation.idleTimeoutMinutes
+            )
+        ) {
+            // Long silence: stop listening entirely (idle / wake-only via the
+            // companion listener or a manual start) instead of holding the mic.
+            engaged.delete(key);
+            if (runOwner === key) runOwner = undefined;
+            halt();
+            rt.Toast.Info(rt.I18n.T("status.idleStopped"));
+            return;
+        }
+        if (speech.speaking() || dictation.working()) lastActivityAt = idleNow;
+
         if (!dictation.recording()) {
             listen();
             setPhase(closing ? "transcribing" : "listening");
@@ -308,7 +341,18 @@ function createConversation(rt, deps) {
 
         const level = rmsToLevel(dictation.level());
         smoothedLevel += (level - smoothedLevel) * (level > smoothedLevel ? 0.6 : 0.2);
-        const voiced = smoothedLevel >= VOICE_LEVEL;
+        const conversation = rt.settings.get().conversation;
+        const echoGuard = playing && conversation.echoGuard;
+        // Adaptive floor: steady room noise raises the threshold so it does
+        // not false-trigger; estimation pauses while a reply plays.
+        const adaptive = conversation.noiseGuard
+            ? noiseFloor.sample(smoothedLevel, {
+                  playing,
+                  strength: conversation.noiseStrength,
+              })
+            : VOICE_LEVEL;
+        const voiced =
+            smoothedLevel >= Math.max(echoGuard ? ECHO_VOICE_LEVEL : VOICE_LEVEL, adaptive);
 
         if (voiced) {
             if (!heard) {
@@ -319,6 +363,7 @@ function createConversation(rt, deps) {
             turnVoiceMs += TICK_MS;
             voiceLastAt = now;
             lastVoice = now;
+            lastActivityAt = now;
         }
 
         if (playing && voiced) {

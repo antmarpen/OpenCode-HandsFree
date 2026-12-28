@@ -1,7 +1,10 @@
 const { createSettingsView } = require("./settings-view");
 const { normalizeColor } = require("../lib/control-color");
 const { normalizeCloudSpeed, normalizeLocalRate, snapRate } = require("../lib/speech-options");
-const { validSilence } = require("../lib/settings");
+const { validSilence, validIdleTimeout } = require("../lib/settings");
+const { validNoiseStrength } = require("../lib/noise-floor");
+const { downloadModel } = require("../services/model-download");
+const { modelById, formatMB } = require("../lib/model-catalog");
 
 
 function registerSettingsPage(rt, deps) {
@@ -32,6 +35,12 @@ function registerSettingsPage(rt, deps) {
         cloudSpeed: rt.ctx.CreateEditor(
             initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
         ),
+        localCommand: rt.ctx.CreateEditor(initial.speak.localCommand),
+        wakePhrase: rt.ctx.CreateEditor(initial.conversation.wakePhrase),
+        localServerURL: rt.ctx.CreateEditor(initial.transcribe.localServerURL),
+        idleTimeout: rt.ctx.CreateEditor(String(initial.conversation.idleTimeoutMinutes)),
+        noiseStrength: rt.ctx.CreateEditor(String(initial.conversation.noiseStrength)),
+        vocabulary: rt.ctx.CreateEditor(initial.transcribe.vocabulary),
     };
 
     const state = {
@@ -45,6 +54,7 @@ function registerSettingsPage(rt, deps) {
         ],
         loadingDevices: false,
         testing: false,
+        downloading: false,
     };
 
     function updateSettings(mutate) {
@@ -80,6 +90,18 @@ function registerSettingsPage(rt, deps) {
     });
     bindText(editors.speakVoiceCloud, (draft, text) => {
         draft.speak.cloudVoice = text;
+    });
+    bindText(editors.localCommand, (draft, text) => {
+        draft.speak.localCommand = text;
+    });
+    bindText(editors.wakePhrase, (draft, text) => {
+        draft.conversation.wakePhrase = text;
+    });
+    bindText(editors.localServerURL, (draft, text) => {
+        draft.transcribe.localServerURL = text;
+    });
+    bindText(editors.vocabulary, (draft, text) => {
+        draft.transcribe.vocabulary = text;
     });
     const localRate = editors.localRate;
     const parseRate = (text) =>
@@ -167,6 +189,44 @@ function registerSettingsPage(rt, deps) {
         if (!focused) commitSilence();
     });
     silence.Submitted.Connect(commitSilence);
+    const idleTimeout = editors.idleTimeout;
+    const resetIdleTimeout = () => {
+        const saved = String(rt.settings.get().conversation.idleTimeoutMinutes);
+        if (idleTimeout.Text() !== saved) idleTimeout.SetText(saved);
+    };
+    const commitIdleTimeout = () => {
+        const value = Number(idleTimeout.Text().trim());
+        if (validIdleTimeout(value) && value !== rt.settings.get().conversation.idleTimeoutMinutes) {
+            updateSettings((draft) => {
+                draft.conversation.idleTimeoutMinutes = value;
+            });
+        }
+        resetIdleTimeout();
+    };
+    resetIdleTimeout();
+    idleTimeout.FocusChanged.Connect((focused) => {
+        if (!focused) commitIdleTimeout();
+    });
+    idleTimeout.Submitted.Connect(commitIdleTimeout);
+    const noiseStrength = editors.noiseStrength;
+    const resetNoiseStrength = () => {
+        const saved = String(rt.settings.get().conversation.noiseStrength);
+        if (noiseStrength.Text() !== saved) noiseStrength.SetText(saved);
+    };
+    const commitNoiseStrength = () => {
+        const value = Number(noiseStrength.Text().trim());
+        if (validNoiseStrength(value) && value !== rt.settings.get().conversation.noiseStrength) {
+            updateSettings((draft) => {
+                draft.conversation.noiseStrength = value;
+            });
+        }
+        resetNoiseStrength();
+    };
+    resetNoiseStrength();
+    noiseStrength.FocusChanged.Connect((focused) => {
+        if (!focused) commitNoiseStrength();
+    });
+    noiseStrength.Submitted.Connect(commitNoiseStrength);
 
     function bindColor(editor, field) {
         const fallback = rt.settings.defaults[field];
@@ -318,6 +378,29 @@ function registerSettingsPage(rt, deps) {
         }
     }
 
+    async function downloadWhisperModel() {
+        if (state.downloading) return;
+        const settings = rt.settings.get();
+        const model = modelById(settings.transcribe.downloadModel);
+        state.downloading = true;
+        rt.refresh();
+        try {
+            rt.Toast.Info(
+                rt.I18n.T("settings.downloadModel.started", {
+                    file: model.file,
+                    size: formatMB(model.bytes),
+                })
+            );
+            await downloadModel(rt, model.id, settings.transcribe.localModel);
+            rt.Toast.Info(rt.I18n.T("settings.downloadModel.done", { file: model.file }));
+        } catch (error) {
+            rt.Toast.Error(rt.I18n.T("settings.downloadModel.failed"), String(error));
+        } finally {
+            state.downloading = false;
+            rt.refresh();
+        }
+    }
+
     async function saveSecret(slot, editor) {
         const saved = await secretState.save(slot, editor.Text());
         if (saved) editor.SetText("");
@@ -342,6 +425,7 @@ function registerSettingsPage(rt, deps) {
             ensureVoices,
             ensureDevices,
             testSpeech,
+            downloadWhisperModel,
             saveSecret,
             removeSecret,
         },
