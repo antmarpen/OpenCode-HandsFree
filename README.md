@@ -189,6 +189,9 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Wake phrase (optional): conversation turns are only sent after the configured phrase (default "hey opencode"); say it alone or followed by the command, and the conversation stays awake for a minute after each turn. Matching ignores case, punctuation and diacritics. Note the microphone still captures and transcribes each turn to check for the phrase, so this gates what reaches the agent rather than saving battery.
 - Warm local transcription (optional): run `whisper-server -m <model> --port 8080` from whisper.cpp and set **Whisper server URL** to `http://127.0.0.1:8080`. The model stays loaded in that server, so turns skip starting `whisper-cli` and reloading the model. The host Process API is one-shot, so the plugin cannot keep `whisper-cli` itself warm.
 - Model download: pick tiny (78 MB), base (148 MB) or small (488 MB), set the model path, then press **Download**. Nothing downloads until you press it; the file comes from `ggerganov/whisper.cpp` on Hugging Face and its size and SHA-256 are verified before it is moved into place.
+- Voice commands (on by default): in conversation mode, saying stop / repeat / slower / faster (English, Vietnamese or Spanish, whole utterance) controls playback instead of reaching the agent.
+- Live captions (on by default): the latest heard or spoken text shows next to the floating control.
+- Background wake listener (Windows, optional): see `companion/` — say "hey opencode" to open OpenCode Desktop; uses built-in Windows speech recognition, optional auto-start.
 - Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
 ## Development
