@@ -36,7 +36,9 @@ function windowsScript() {
         "$outPath=\"$env:HF_BASE.out\"",
         "$errPath=\"$env:HF_BASE.err\"",
         "try {",
-        "  $argList=@('-m',$env:HF_MODEL,'-f',$env:HF_WAV,'-l',$env:HF_LANG,'-nt','-otxt','-of',$env:HF_BASE) | ForEach-Object { Quote-Arg $_ }",
+        "  $argItems=@('-m',$env:HF_MODEL,'-f',$env:HF_WAV,'-l',$env:HF_LANG,'-nt','-otxt','-of',$env:HF_BASE)",
+        "  if ($env:HF_PROMPT) { $argItems += @('--prompt',$env:HF_PROMPT) }",
+        "  $argList=$argItems | ForEach-Object { Quote-Arg $_ }",
         "  $proc=Start-Process -FilePath $env:HF_BINARY -ArgumentList $argList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath",
         "  if ($proc.ExitCode -ne 0) {",
         "    $detail=''",
@@ -59,7 +61,9 @@ function posixScript() {
         'cat > "$base.b64"',
         'if base64 -d < "$base.b64" > "$base.wav" 2>/dev/null; then :; else base64 -D < "$base.b64" > "$base.wav" 2>/dev/null || { echo "base64 decode failed" >&2; rm -f "$base.b64"; exit 1; }; fi',
         'rm -f "$base.b64"',
-        '"$HF_BINARY" -m "$HF_MODEL" -f "$base.wav" -l "$HF_LANG" -nt -otxt -of "$base" >/dev/null 2>"$base.err"',
+        'set -- -m "$HF_MODEL" -f "$base.wav" -l "$HF_LANG" -nt -otxt -of "$base"',
+        'if [ -n "${HF_PROMPT:-}" ]; then set -- "$@" --prompt "$HF_PROMPT"; fi',
+        '"$HF_BINARY" "$@" >/dev/null 2>"$base.err"',
         "code=$?",
         'if [ $code -ne 0 ]; then cat "$base.err" >&2; rm -f "$base.wav" "$base.err" "$base.txt"; exit $code; fi',
         'if [ -f "$base.txt" ]; then cat "$base.txt"; fi',
@@ -93,6 +97,7 @@ async function transcribeLocal(rt, audio, input) {
                 HF_BASE: base,
                 HF_WAV: `${base}.wav`,
                 HF_TXT: `${base}.txt`,
+                HF_PROMPT: input.prompt || "",
             },
         };
     } else if (rt.App.Platform === "macos" || rt.App.Platform === "linux") {
@@ -104,6 +109,7 @@ async function transcribeLocal(rt, audio, input) {
                 HF_MODEL: input.model,
                 HF_LANG: input.language || "auto",
                 HF_BASE: base,
+                HF_PROMPT: input.prompt || "",
             },
         };
     } else {
@@ -138,6 +144,7 @@ async function transcribeLocalServer(rt, audio, input) {
     const boundary = `----OpenCodeHandsFree${rt.System.RandomId().replace(/-/g, "")}`;
     const fields = [["response_format", "json"]];
     if (input.language && input.language !== "auto") fields.push(["language", input.language]);
+    if (input.prompt) fields.push(["prompt", input.prompt]);
     const body = buildMultipart(boundary, fields, {
         field: "file",
         filename: "audio.wav",
