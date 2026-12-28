@@ -16,11 +16,18 @@ const DEFAULT_SETTINGS = {
         suspendOnBlur: true,
         /** Raise the voice threshold while a reply plays so speakers do not self-trigger. */
         echoGuard: true,
+        /** Only send conversation turns after this phrase is heard. */
+        wakeWord: false,
+        wakePhrase: "hey opencode",
     },
     transcribe: {
         inputDevice: "",
         localBinary: "whisper-cli",
         localModel: "",
+        /** whisper.cpp server URL; when set, the model stays loaded in that server. */
+        localServerURL: "",
+        /** Model offered by the download button: tiny, base or small. */
+        downloadModel: "base",
         language: "auto",
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
@@ -33,6 +40,8 @@ const DEFAULT_SETTINGS = {
         /** Optional local TTS command (e.g. a VieNeu-TTS wrapper); empty uses the OS voice. */
         localCommand: "",
         localRate: 1,
+        /** Faster speech with a very short first chunk so audio starts sooner. */
+        fastMode: false,
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
         cloudModelName: "",
