@@ -1,5 +1,6 @@
 const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
 const { normalizeCloudSpeed, normalizeLocalRate } = require("./speech-options");
+const { validNoiseStrength } = require("./noise-floor");
 
 const DEFAULT_SETTINGS = {
     controlColor: DEFAULT_CONTROL_COLOR,
@@ -27,6 +28,10 @@ const DEFAULT_SETTINGS = {
         wakeAck: true,
         /** Stop listening after this many silent minutes; 0 keeps listening. */
         idleTimeoutMinutes: 5,
+        /** Raise the voice threshold above the measured room noise floor. */
+        noiseGuard: true,
+        /** Margin above the noise floor, 1 (sensitive) to 5 (strict). */
+        noiseStrength: 2,
     },
     transcribe: {
         inputDevice: "",
@@ -36,6 +41,8 @@ const DEFAULT_SETTINGS = {
         localServerURL: "",
         /** Model offered by the download button: tiny, base or small. */
         downloadModel: "base",
+        /** Personal vocabulary: one word per line, or "heard => correct" pairs. */
+        vocabulary: "",
         language: "auto",
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
@@ -117,6 +124,10 @@ function createSettings(Store) {
         if (!validIdleTimeout(settings.conversation.idleTimeoutMinutes)) {
             settings.conversation.idleTimeoutMinutes =
                 DEFAULT_SETTINGS.conversation.idleTimeoutMinutes;
+        }
+        if (!validNoiseStrength(settings.conversation.noiseStrength)) {
+            settings.conversation.noiseStrength =
+                DEFAULT_SETTINGS.conversation.noiseStrength;
         }
         return settings;
     }
