@@ -25,11 +25,15 @@ the wake phrase — no model download, a few MB at most.
   Vietnamese phrases need a matching recognizer or an English phrase.
 - The microphone is held by Windows speech recognition while it runs.
 
-## Target: Desktop or CLI
+## Target: Desktop, CLI or Web
 
-Set `"target": "desktop"` (default) to open OpenCode Desktop, or
+Set `"target": "desktop"` (default) to open OpenCode Desktop,
 `"target": "cli"` to open a new terminal running `"cliCommand"`
-(default `opencode`).
+(default `opencode`), or `"target": "web"` to open the OpenCode web UI
+in your browser at `"webURL"` (default `http://127.0.0.1:28894`, the local
+address from the opencode pair/web flow on Windows; change it if your web
+server listens elsewhere). The web target only opens the URL — start the
+OpenCode web server/pairing first if nothing is listening there yet.
 
 ## Rust version
 
@@ -45,3 +49,19 @@ cargo build --release
 
 For auto-start, put a shortcut to the built `.exe` in the Startup folder
 (`shell:startup`), or use the PowerShell script's `-Install`.
+
+## What is Rust, what stays JavaScript, and why
+
+Rust (this companion): the background wake listener, plus native utilities
+for the hot paths — `verify-model <file> <sha256> <bytes>` (SHA-256 model
+verification), `wav-peak <file.wav>` (peak scanning) and `base64 <file>`.
+These run on any OS and have unit tests (`cargo test`).
+
+JavaScript (the plugin in `gui/`): everything inside OpenCode Desktop —
+conversation loop, dictation, speech, settings UI, WAV trimming/peak scan
+and base64 for local transcription. That is not a preference: the host
+plugin API only loads Psychoscript (CommonJS JS) and exposes audio/process
+through host services, so native code cannot run in-process there. The JS
+hot paths are chunked/yielding to stay inside the host's 250 ms budget; the
+Rust utilities above cover the same work natively wherever a separate
+process is allowed (companion, scripts, CI).
