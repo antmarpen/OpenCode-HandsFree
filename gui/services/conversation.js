@@ -7,6 +7,12 @@ const { rmsToLevel } = require("../lib/meter");
 const TICK_MS = 40;
 /** Logarithmic meter threshold that separates voice from background silence. */
 const VOICE_LEVEL = 0.22;
+/**
+ * Higher threshold while a reply is playing (echo guard): speaker output picked up by the
+ * microphone is usually quieter than the user talking over it, so only clearly louder
+ * sound counts as voice and can duck or barge in.
+ */
+const ECHO_VOICE_LEVEL = 0.4;
 /** Voiced time needed to interrupt a spoken reply. */
 const BARGE_MS = 600;
 /** Voiced silence that resets the barge-in accumulator. */
@@ -308,7 +314,8 @@ function createConversation(rt, deps) {
 
         const level = rmsToLevel(dictation.level());
         smoothedLevel += (level - smoothedLevel) * (level > smoothedLevel ? 0.6 : 0.2);
-        const voiced = smoothedLevel >= VOICE_LEVEL;
+        const echoGuard = playing && rt.settings.get().conversation.echoGuard;
+        const voiced = smoothedLevel >= (echoGuard ? ECHO_VOICE_LEVEL : VOICE_LEVEL);
 
         if (voiced) {
             if (!heard) {

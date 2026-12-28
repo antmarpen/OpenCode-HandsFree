@@ -385,6 +385,13 @@ function createSettingsView(rt, deps) {
             );
             if (s.speak.localEnabled) {
                 outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-local-command",
+                        title: rt.I18n.T("settings.localCommand"),
+                        description: rt.I18n.T("settings.localCommand.description"),
+                        placeholder: "C:\\Tools\\vieneu-tts\\speak.exe",
+                        editor: editors.localCommand,
+                    }),
                     controls.pickerRow(rt, {
                         id: "voice-speak-voice",
                         title: rt.I18n.T("settings.voice"),
@@ -561,6 +568,16 @@ function createSettingsView(rt, deps) {
                 onChange: (value) =>
                     updateSettings((draft) => {
                         draft.conversation.suspendOnBlur = value;
+                    }),
+            }),
+            controls.switchRow(rt, {
+                id: "voice-conversation-echo-guard",
+                title: rt.I18n.T("settings.conversation.echoGuard"),
+                description: rt.I18n.T("settings.conversation.echoGuard.description"),
+                checked: s.conversation.echoGuard,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.echoGuard = value;
                     }),
             }),
             ui.row({ key: "voice-conversation-hint", w: "full", px: 16, py: 12 }, [

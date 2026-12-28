@@ -21,7 +21,7 @@ Hands-free bidirectional voice for **OpenCode Desktop 2.6.4+**: native Psychoscr
 - **Platform**: only Windows has been tested at runtime. The macOS and Linux local engine paths exist in the code but have not been verified; CI only checks typechecking and GUI checks on Linux.
 - **Node.js** `20.19+` or `22.12+` for development and typechecking.
 - **Local dictation** (optional): a speech-to-text CLI compatible with `whisper.cpp` (`whisper-cli`, `main.exe`, ...) and a `ggml-*.bin` model. The plugin records 16 kHz mono WAV, so no ffmpeg is needed.
-- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux.
+- **Local replies** (optional): SAPI voices on Windows, `say` on macOS, `espeak-ng` on Linux, or a local TTS command (see below).
 - **Cloud** (optional): any provider that implements the OpenAI `/audio/transcriptions` and `/audio/speech` contract.
 
 ## Versioning and Desktop support
@@ -172,6 +172,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
 - Cloud: model, voice, speed and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3. The speed slider and numeric field accept 0.25–4; an empty field uses the provider default. Long replies prefetch the next chunk while the current one plays.
 - Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
+- Local TTS command (optional): set **Local TTS command** to a program such as a [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) wrapper for a natural Vietnamese voice instead of the OS voice. The command receives each text chunk as UTF-8 on stdin and must print base64-encoded WAV audio to stdout; the next chunk is synthesized while the current one plays. Leave it empty to use the system voice. Only run commands you trust: the plugin executes the configured program with your user permissions.
 - **Test** plays a short sample with the current output settings.
 
 * * *
@@ -183,6 +184,7 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Start new chats in conversation mode.
 - Silence after speech that closes a turn (1200 ms by default).
 - Close the microphone while the window is not focused.
+- Echo guard (on by default): while a reply plays, only clearly louder sound counts as your voice, so speakers are less likely to interrupt themselves. Turn it off with headphones if barge-in feels hard.
 - Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
 ## Development
