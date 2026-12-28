@@ -234,6 +234,36 @@ function createSettingsView(rt, deps) {
                     editor: editors.binary,
                 }),
                 controls.textRow(rt, {
+                    id: "voice-server-local",
+                    title: rt.I18n.T("settings.localServerURL"),
+                    description: rt.I18n.T("settings.localServerURL.description"),
+                    placeholder: "http://127.0.0.1:8080",
+                    editor: editors.localServerURL,
+                }),
+                controls.selectRow(rt, {
+                    id: "voice-download-model-choice",
+                    title: rt.I18n.T("settings.downloadModel.choice"),
+                    description: rt.I18n.T("settings.downloadModel.choice.description"),
+                    value: s.transcribe.downloadModel,
+                    options: [
+                        { value: "tiny", label: "tiny · 78 MB" },
+                        { value: "base", label: "base · 148 MB" },
+                        { value: "small", label: "small · 488 MB" },
+                    ],
+                    onChange: (value) =>
+                        updateSettings((draft) => {
+                            draft.transcribe.downloadModel = value;
+                        }),
+                }),
+                controls.buttonRow(rt, {
+                    id: "voice-download-model",
+                    title: rt.I18n.T("settings.downloadModel"),
+                    description: rt.I18n.T("settings.downloadModel.description"),
+                    buttonLabel: rt.I18n.T("settings.downloadModel.button"),
+                    loading: state.downloading,
+                    onPress: () => actions.downloadWhisperModel(),
+                }),
+                controls.textRow(rt, {
                     id: "voice-model-local",
                     title: rt.I18n.T("settings.model"),
                     description: rt.I18n.T("settings.model.description"),
@@ -499,6 +529,16 @@ function createSettingsView(rt, deps) {
             );
         }
         outputRows.push(
+            controls.switchRow(rt, {
+                id: "voice-fast-mode",
+                title: rt.I18n.T("settings.fastMode"),
+                description: rt.I18n.T("settings.fastMode.description"),
+                checked: s.speak.fastMode === true,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.speak.fastMode = value;
+                    }),
+            }),
             ui.settingsRow(
                 controls.rowProps(
                     "voice-test",
@@ -579,6 +619,23 @@ function createSettingsView(rt, deps) {
                     updateSettings((draft) => {
                         draft.conversation.echoGuard = value;
                     }),
+            }),
+            controls.switchRow(rt, {
+                id: "voice-conversation-wake-word",
+                title: rt.I18n.T("settings.conversation.wakeWord"),
+                description: rt.I18n.T("settings.conversation.wakeWord.description"),
+                checked: s.conversation.wakeWord,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.wakeWord = value;
+                    }),
+            }),
+            controls.textRow(rt, {
+                id: "voice-conversation-wake-phrase",
+                title: rt.I18n.T("settings.conversation.wakePhrase"),
+                description: rt.I18n.T("settings.conversation.wakePhrase.description"),
+                placeholder: "hey opencode",
+                editor: editors.wakePhrase,
             }),
             ui.row({ key: "voice-conversation-hint", w: "full", px: 16, py: 12 }, [
                 ui.text(rt.I18n.T("settings.conversation.hint"), HINT),
