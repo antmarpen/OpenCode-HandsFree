@@ -4,6 +4,10 @@ const { readFlags } = require("../lib/flags");
 const { resolveTarget } = require("../lib/target");
 const { createTurnQueue } = require("../lib/turn-queue");
 const { yieldToHost } = require("../lib/cooperate");
+const { matchWakePhrase } = require("../lib/wake-word");
+
+/** How long conversation stays awake after the wake phrase or a delivered turn. */
+const WAKE_AWAKE_MS = 60000;
 
 const MIN_SECONDS = 0.4;
 const MIN_PEAK = 0.001;
@@ -53,6 +57,7 @@ function createDictation(rt, deps) {
     let capturedAt = 0;
     const turns = createTurnQueue(8);
     let drainingGeneration;
+    let awakeUntil = 0;
 
     const stateChanged = () => rt.refresh();
 
@@ -115,7 +120,8 @@ function createDictation(rt, deps) {
 
         const settings = rt.settings.get();
         const localIncomplete =
-            !settings.transcribe.localBinary.trim() || !settings.transcribe.localModel.trim();
+            !(settings.transcribe.localServerURL || "").trim() &&
+            (!settings.transcribe.localBinary.trim() || !settings.transcribe.localModel.trim());
         if (settings.inputEngine === "local" && localIncomplete) {
             rt.Toast.Error(
                 rt.I18n.T("status.missingLocal"),
@@ -285,7 +291,22 @@ function createDictation(rt, deps) {
             const settings = rt.settings.get();
             const result = await deps.transcribe(audio, settings);
             if (gen !== generation) return;
-            const text = String((result && result.text) || "").trim();
+            let text = String((result && result.text) || "").trim();
+            if (currentMode === "conversation" && (settings.conversation || {}).wakeWord) {
+                const now = rt.System.Now();
+                if (now > awakeUntil) {
+                    const match = matchWakePhrase(text, settings.conversation.wakePhrase);
+                    if (!match) return; // Not addressed to the agent; drop the turn.
+                    awakeUntil = now + WAKE_AWAKE_MS;
+                    text = match.command;
+                    if (!text) {
+                        rt.Toast.Info(rt.I18n.T("status.wakeHeard"));
+                        return;
+                    }
+                } else {
+                    awakeUntil = now + WAKE_AWAKE_MS;
+                }
+            }
             if (!text) {
                 if (!quiet) rt.Toast.Info(rt.I18n.T("status.noSpeech"));
                 return;
