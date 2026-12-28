@@ -1,7 +1,12 @@
 {
   "phrase": "hey opencode",
-  "alsoPhrases": ["này opencode", "hey open code"],
+  "alsoPhrases": [
+    "này opencode",
+    "hey open code"
+  ],
   "openCodeDesktopPath": "",
   "confidence": 0.6,
-  "cooldownSeconds": 10
+  "cooldownSeconds": 10,
+  "target": "desktop",
+  "cliCommand": "opencode"
 }
