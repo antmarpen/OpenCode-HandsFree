@@ -9,14 +9,18 @@ const { decodeBase64 } = require("../lib/base64");
 const CHUNK_SIZE = 600;
 /** First chunk is smaller so playback starts sooner while later chunks are prepared. */
 const FIRST_CHUNK_SIZE = 180;
+/** Fast mode: tiny first chunk and a rate multiplier on top of the configured rate. */
+const FAST_FIRST_CHUNK_SIZE = 60;
+const FAST_RATE_MULTIPLIER = 1.35;
 /** Seconds a local TTS command may take per chunk before it is treated as failed. */
 const LOCAL_COMMAND_TIMEOUT_SECONDS = 120;
 
 /** Splits text for speech, keeping the first chunk short to cut time-to-first-audio. */
-function speechParts(clean) {
+function speechParts(clean, fastMode) {
+    const firstSize = fastMode ? FAST_FIRST_CHUNK_SIZE : FIRST_CHUNK_SIZE;
     const parts = chunk(clean, CHUNK_SIZE);
-    if (parts.length === 0 || parts[0].length <= FIRST_CHUNK_SIZE) return parts;
-    const head = chunk(parts[0], FIRST_CHUNK_SIZE);
+    if (parts.length === 0 || parts[0].length <= firstSize) return parts;
+    const head = chunk(parts[0], firstSize);
     if (head.length < 2) return parts;
     return [head[0], head.slice(1).join(" "), ...parts.slice(1)];
 }
@@ -149,7 +153,8 @@ function createSpeech(rt, credentials) {
         setSpeaking(true);
         try {
             const settings = rt.settings.get();
-            const parts = speechParts(clean);
+            const fastMode = settings.speak.fastMode === true;
+            const parts = speechParts(clean, fastMode);
             if (settings.outputEngine === "local") {
                 if (!settings.speak.localEnabled) {
                     throw new Error(rt.I18n.T("error.localSpeechDisabled"));
@@ -159,7 +164,9 @@ function createSpeech(rt, credentials) {
                     await speakLocalCommand(command, parts, ticket);
                     return;
                 }
-                const rate = normalizeLocalRate(settings.speak.localRate);
+                const rate = normalizeLocalRate(
+                    settings.speak.localRate * (fastMode ? FAST_RATE_MULTIPLIER : 1)
+                );
                 const voice = settings.speak.localVoice.trim() || undefined;
                 for (const part of parts) {
                     if (ticket !== generation) return;
@@ -176,7 +183,9 @@ function createSpeech(rt, credentials) {
             rt.Console.Log(
                 `voice: speaking provider=${settings.speak.provider || "manual"} url=${safeURL(url)}`
             );
-            const speed = normalizeCloudSpeed(settings.speak.cloudSpeed);
+            const speed = fastMode
+                ? normalizeCloudSpeed((settings.speak.cloudSpeed || 1) * FAST_RATE_MULTIPLIER)
+                : normalizeCloudSpeed(settings.speak.cloudSpeed);
             const requestChunk = (part) => {
                 const pending = speakCloud(
                     rt,
@@ -289,4 +298,4 @@ function createSpeech(rt, credentials) {
     };
 }
 
-module.exports = { createSpeech };
+module.exports = { createSpeech, speechParts, FAST_RATE_MULTIPLIER };
