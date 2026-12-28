@@ -5,7 +5,11 @@
 pub enum Target {
     Desktop,
     Cli,
+    Web,
 }
+
+/// Default local OpenCode web UI address (opencode pair / web flow on Windows).
+pub const DEFAULT_WEB_URL: &str = "http://127.0.0.1:28894";
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -13,6 +17,7 @@ pub struct Config {
     pub target: Target,
     pub desktop_path: String,
     pub cli_command: String,
+    pub web_url: String,
     pub confidence: f64,
     pub cooldown_seconds: u64,
 }
@@ -24,6 +29,7 @@ impl Default for Config {
             target: Target::Desktop,
             desktop_path: String::new(),
             cli_command: "opencode".to_string(),
+            web_url: DEFAULT_WEB_URL.to_string(),
             confidence: 0.6,
             cooldown_seconds: 10,
         }
@@ -74,6 +80,8 @@ pub fn parse_config(json: &str) -> Config {
     if let Some(target) = string_field(json, "target") {
         config.target = if target.eq_ignore_ascii_case("cli") {
             Target::Cli
+        } else if target.eq_ignore_ascii_case("web") {
+            Target::Web
         } else {
             Target::Desktop
         };
@@ -84,6 +92,11 @@ pub fn parse_config(json: &str) -> Config {
     if let Some(command) = string_field(json, "cliCommand") {
         if !command.trim().is_empty() {
             config.cli_command = command;
+        }
+    }
+    if let Some(url) = string_field(json, "webURL") {
+        if !url.trim().is_empty() {
+            config.web_url = url;
         }
     }
     if let Some(confidence) = number_field(json, "confidence") {
@@ -106,6 +119,16 @@ mod tests {
         let cli = parse_config(r#"{"target":"cli","cliCommand":"opencode --continue"}"#);
         assert_eq!(cli.target, Target::Cli);
         assert_eq!(cli.cli_command, "opencode --continue");
+    }
+
+    #[test]
+    fn parses_web_target_and_url() {
+        let web = parse_config(r#"{"target":"web"}"#);
+        assert_eq!(web.target, Target::Web);
+        assert_eq!(web.web_url, "http://127.0.0.1:28894");
+        let custom = parse_config(r#"{"target":"WEB","webURL":"http://127.0.0.1:4096"}"#);
+        assert_eq!(custom.target, Target::Web);
+        assert_eq!(custom.web_url, "http://127.0.0.1:4096");
     }
 
     #[test]
