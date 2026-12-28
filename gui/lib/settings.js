@@ -23,6 +23,10 @@ const DEFAULT_SETTINGS = {
         voiceCommands: true,
         /** Show the latest heard/spoken text next to the floating control. */
         captions: true,
+        /** Speak a short acknowledgement when the wake phrase is heard on its own. */
+        wakeAck: true,
+        /** Stop listening after this many silent minutes; 0 keeps listening. */
+        idleTimeoutMinutes: 5,
     },
     transcribe: {
         inputDevice: "",
@@ -91,6 +95,10 @@ function validSilence(value) {
     return Number.isInteger(value) && value >= 400 && value <= 5000;
 }
 
+function validIdleTimeout(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 120;
+}
+
 function createSettings(Store) {
     const holder = Store.Value("settings", clone(DEFAULT_SETTINGS));
     const cacheable = Boolean(holder.Changed && typeof holder.Changed.Connect === "function");
@@ -105,6 +113,10 @@ function createSettings(Store) {
         settings.speak.cloudSpeed = normalizeCloudSpeed(settings.speak.cloudSpeed);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;
+        }
+        if (!validIdleTimeout(settings.conversation.idleTimeoutMinutes)) {
+            settings.conversation.idleTimeoutMinutes =
+                DEFAULT_SETTINGS.conversation.idleTimeoutMinutes;
         }
         return settings;
     }
@@ -144,4 +156,4 @@ function createSettings(Store) {
     };
 }
 
-module.exports = { DEFAULT_SETTINGS, clone, merge, createSettings, validSilence };
+module.exports = { DEFAULT_SETTINGS, clone, merge, createSettings, validSilence, validIdleTimeout };
