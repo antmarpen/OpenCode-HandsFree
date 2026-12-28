@@ -73,3 +73,26 @@ test("fast mode starts with a very short first chunk", () => {
     assert.equal(FAST_RATE_MULTIPLIER, 1.35);
     assert.equal(fast.join(" ").replace(/\s+/g, " "), text);
 });
+
+const { matchVoiceCommand } = load("gui/lib/voice-commands.js");
+test("voice commands match in English, Vietnamese and Spanish", () => {
+    assert.equal(matchVoiceCommand("Stop!"), "stop");
+    assert.equal(matchVoiceCommand("dừng lại"), "stop");
+    assert.equal(matchVoiceCommand("đọc lại"), "repeat");
+    assert.equal(matchVoiceCommand("repeat"), "repeat");
+    assert.equal(matchVoiceCommand("nói chậm thôi"), "slower");
+    assert.equal(matchVoiceCommand("nói nhanh hơn"), "faster");
+    assert.equal(matchVoiceCommand("más despacio"), "slower");
+    assert.equal(matchVoiceCommand("stop the server and restart it"), null);
+    assert.equal(matchVoiceCommand(""), null);
+});
+
+test("companion wake listener config and script are wired", () => {
+    const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../companion/wake-listener.config.json"), "utf8"));
+    assert.equal(config.phrase, "hey opencode");
+    assert.ok(config.confidence > 0 && config.confidence < 1);
+    const script = fs.readFileSync(path.resolve(__dirname, "../companion/wake-listener.ps1"), "utf8");
+    assert.match(script, /System\.Speech/);
+    assert.match(script, /-Install/);
+    assert.match(script, /Start-Process/);
+});
