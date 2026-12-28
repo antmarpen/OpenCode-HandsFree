@@ -3,9 +3,23 @@ const { errorForLog } = require("../lib/errors");
 const { safeURL } = require("../lib/urls");
 const { normalizeCloudSpeed, normalizeLocalRate } = require("../lib/speech-options");
 const { speakCloud } = require("./speech-cloud");
+const { decodeBase64 } = require("../lib/base64");
 
 /** Characters per spoken chunk: short enough to stop quickly, long enough to sound natural. */
 const CHUNK_SIZE = 600;
+/** First chunk is smaller so playback starts sooner while later chunks are prepared. */
+const FIRST_CHUNK_SIZE = 180;
+/** Seconds a local TTS command may take per chunk before it is treated as failed. */
+const LOCAL_COMMAND_TIMEOUT_SECONDS = 120;
+
+/** Splits text for speech, keeping the first chunk short to cut time-to-first-audio. */
+function speechParts(clean) {
+    const parts = chunk(clean, CHUNK_SIZE);
+    if (parts.length === 0 || parts[0].length <= FIRST_CHUNK_SIZE) return parts;
+    const head = chunk(parts[0], FIRST_CHUNK_SIZE);
+    if (head.length < 2) return parts;
+    return [head[0], head.slice(1).join(" "), ...parts.slice(1)];
+}
 /** How quiet the reply gets while the user talks over it: audible, but not covering. */
 const DUCKED_VOLUME = 0.3;
 
@@ -74,6 +88,59 @@ function createSpeech(rt, credentials) {
         rt.refresh();
     }
 
+    /**
+     * Runs a user-configured local TTS command (for example a VieNeu-TTS wrapper) instead of
+     * the OS voice. Contract: the command receives the chunk text as UTF-8 on stdin and must
+     * write base64-encoded WAV audio to stdout. The next chunk is synthesized while the
+     * current one plays, mirroring the cloud prefetch.
+     */
+    async function speakLocalCommand(command, parts, ticket) {
+        const synthesize = (part) => {
+            const pending = (async () => {
+                const output = await rt.Process.RunAsync({
+                    program: command,
+                    args: [],
+                    stdin: part,
+                    timeout: LOCAL_COMMAND_TIMEOUT_SECONDS,
+                    encoding: "utf8",
+                });
+                if (!output.ok) {
+                    const detail = output.timedOut
+                        ? rt.I18n.T("error.timedOut")
+                        : (output.stderr || output.error || "").trim();
+                    throw new Error(
+                        `${rt.I18n.T("error.localCommandFailed")}: ${detail || rt.I18n.T("error.exitCode", { code: output.code ?? "unknown" })}`
+                    );
+                }
+                const bytes = decodeBase64(String(output.stdout || ""));
+                if (bytes.length === 0) throw new Error(rt.I18n.T("error.cloudNoAudio"));
+                return bytes;
+            })();
+            pending.catch(() => {});
+            return pending;
+        };
+        let nextChunk = synthesize(parts[0]);
+        for (let index = 0; index < parts.length; index++) {
+            if (ticket !== generation) return;
+            const bytes = await nextChunk;
+            if (ticket !== generation) return;
+            if (index + 1 < parts.length) nextChunk = synthesize(parts[index + 1]);
+            const clip = { paused: false };
+            activeClip = clip;
+            let completed = false;
+            try {
+                const playback = rt.Audio.PlayBytesAsync(bytes, "audio/wav", {
+                    volume: liveVolume ? volume : 1,
+                });
+                if (!liveVolume && volume < 1) pauseClip(clip);
+                completed = await playback;
+            } finally {
+                if (activeClip === clip) activeClip = null;
+            }
+            if (ticket !== generation || !completed) return;
+        }
+    }
+
     async function perform(text, id, ticket) {
         const clean = plainText(text);
         if (!clean) return;
@@ -82,10 +149,15 @@ function createSpeech(rt, credentials) {
         setSpeaking(true);
         try {
             const settings = rt.settings.get();
-            const parts = chunk(clean, CHUNK_SIZE);
+            const parts = speechParts(clean);
             if (settings.outputEngine === "local") {
                 if (!settings.speak.localEnabled) {
                     throw new Error(rt.I18n.T("error.localSpeechDisabled"));
+                }
+                const command = String(settings.speak.localCommand || "").trim();
+                if (command) {
+                    await speakLocalCommand(command, parts, ticket);
+                    return;
                 }
                 const rate = normalizeLocalRate(settings.speak.localRate);
                 const voice = settings.speak.localVoice.trim() || undefined;
