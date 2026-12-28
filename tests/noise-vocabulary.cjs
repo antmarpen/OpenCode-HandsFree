@@ -113,3 +113,29 @@ test("server and cloud transcription send the prompt field", async () => {
         assert.match(body, /name="prompt"\r\n\r\nOpenCode/);
     }
 });
+
+test("noise floor survives non-finite and out-of-range levels", () => {
+    const noise = createNoiseFloor(0.22);
+    assert.equal(noise.sample(NaN, { playing: false, strength: 2 }), 0.22);
+    assert.equal(noise.sample(Infinity, { playing: false, strength: 2 }), 0.22);
+    noise.sample(0.3, { playing: false, strength: 2 });
+    const before = noise.threshold(2);
+    assert.equal(noise.sample(NaN, { playing: false, strength: 2 }), before);
+    noise.sample(-5, { playing: false, strength: 2 });
+    assert.ok(noise.floor() >= 0);
+    noise.sample(99, { playing: false, strength: 2 });
+    assert.ok(noise.threshold(2) <= 0.6);
+    // Invalid strength falls back instead of breaking the threshold.
+    assert.ok(Number.isFinite(noise.sample(0.3, { playing: false, strength: "x" })));
+});
+
+test("vocabulary edge cases: duplicates, self-reference, punctuation bounds", () => {
+    assert.equal(vocabularyPrompt("OpenCode, opencode, OPENCODE"), "OpenCode");
+    assert.equal(vocabularyPrompt(`${"x".repeat(900)}, OpenCode`), "OpenCode");
+    assert.equal(applyReplacements("code code", "code => code code"), "code code code code");
+    assert.equal(applyReplacements("nói—vieneu—nhé", "vieneu => VieNeu-TTS"), "nói—VieNeu-TTS—nhé");
+    assert.equal(applyReplacements("tiếng vieneu", "vieneu => VieNeu"), "tiếng VieNeu");
+    assert.equal(parseVocabulary("=> x, y =>, , ;").words.length, 0);
+    assert.equal(applyReplacements("", "a => b"), "");
+    assert.equal(applyReplacements(null, "a => b"), "");
+});
