@@ -187,6 +187,11 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Close the microphone while the window is not focused.
 - Appearance: accent and secondary colors for the voice controls, with presets or custom hex colors and a live recording-pill preview.
 
+## Known integrations
+
+- [Input integrations](docs/integrations/inputs.md): whisper.cpp local and OpenAI-compatible cloud transcription.
+- [Output integrations](docs/integrations/outputs.md): system voices, external TTS program, local OpenAI-compatible server and cloud speech.
+
 ## Development
 
 ```powershell
