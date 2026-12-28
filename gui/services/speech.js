@@ -47,6 +47,8 @@ function createSpeech(rt, credentials) {
     let volume = 1;
     /** Active cloud clip, so the pause fallback does not touch a stale clip. */
     let activeClip = null;
+    let lastText = "";
+    let caption = "";
     /** Runtime check until the host type declarations include `Audio.SetVolume`. */
     let liveVolume = typeof rt.Audio.SetVolume === "function";
 
@@ -150,6 +152,9 @@ function createSpeech(rt, credentials) {
         if (!clean) return;
 
         currentID = id;
+        lastText = clean;
+        caption = clean;
+        rt.refresh();
         setSpeaking(true);
         try {
             const settings = rt.settings.get();
@@ -289,9 +294,34 @@ function createSpeech(rt, credentials) {
         setSpeaking(false);
     }
 
+    /** Re-reads the last reply (voice command "repeat"). */
+    function repeatLast() {
+        if (!lastText) return false;
+        hushed = "";
+        void speak(lastText, `repeat:${rt.System.Now()}:${rt.System.RandomId()}`);
+        return true;
+    }
+
+    /** Multiplies the configured rate (voice commands "slower"/"faster"); returns the new rate. */
+    function adjustRate(factor) {
+        let rate = 1;
+        rt.settings.update((draft) => {
+            draft.speak.localRate = normalizeLocalRate(draft.speak.localRate * factor);
+            if (draft.speak.cloudSpeed !== null) {
+                draft.speak.cloudSpeed = normalizeCloudSpeed(draft.speak.cloudSpeed * factor);
+            }
+            rate = draft.speak.localRate;
+        });
+        rt.refresh();
+        return rate;
+    }
+
     return {
         speak,
         speaking: () => speaking,
+        caption: () => caption,
+        repeatLast,
+        adjustRate,
         duck,
         restore,
         cancel,
