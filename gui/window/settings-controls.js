@@ -248,6 +248,34 @@ function secretRow(rt, opts) {
     );
 }
 
+function buttonRow(rt, opts) {
+    return ui.settingsRow(
+        rowProps(opts.id, opts.title, opts.description),
+        ui.row(
+            {
+                key: `${opts.id}-button`,
+                role: "button",
+                label: opts.title,
+                focusable: true,
+                shrink: true,
+                px: 10,
+                py: 5,
+                radius: 6,
+                hover: "surface-hover",
+                hoverTransition: "instant",
+                onPress: () => {
+                    if (opts.loading !== true) void opts.onPress();
+                },
+            },
+            [
+                opts.loading === true
+                    ? ui.loader({ key: `${opts.id}-loading`, size: 12 })
+                    : ui.text(opts.buttonLabel || opts.title, { size: 13, weight: "medium" }),
+            ]
+        )
+    );
+}
+
 module.exports = {
     textRow,
     numberRow,
@@ -257,5 +285,6 @@ module.exports = {
     selectRow,
     pickerRow,
     secretRow,
+    buttonRow,
     rowProps,
 };
