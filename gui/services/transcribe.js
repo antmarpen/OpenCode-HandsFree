@@ -1,7 +1,7 @@
 const { safeURL } = require("../lib/urls");
 const { inspect } = require("../lib/wav");
 const { errorForLog } = require("../lib/errors");
-const { transcribeLocal } = require("./transcribe-local");
+const { transcribeLocal, transcribeLocalServer } = require("./transcribe-local");
 const { transcribeCloud } = require("./transcribe-cloud");
 
 function createTranscriber(rt, credentials) {
@@ -13,6 +13,13 @@ function createTranscriber(rt, credentials) {
         rt.Console.Log(`voice: clip ${stats.duration.toFixed(2)}s`);
         try {
             if (settings.inputEngine === "local") {
+                if ((settings.transcribe.localServerURL || "").trim()) {
+                    const text = await transcribeLocalServer(rt, audio, {
+                        url: (settings.transcribe.localServerURL || "").trim(),
+                        language: settings.transcribe.language,
+                    });
+                    return { text };
+                }
                 const text = await transcribeLocal(rt, audio, {
                     binary: settings.transcribe.localBinary.trim(),
                     model: settings.transcribe.localModel.trim(),
