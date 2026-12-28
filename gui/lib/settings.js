@@ -1,5 +1,5 @@
 const { DEFAULT_CONTROL_COLOR, DEFAULT_CONTROL_INK, normalizeColor } = require("./control-color");
-const { normalizeCloudSpeed, normalizeLocalRate } = require("./speech-options");
+const { normalizeCloudSpeed, normalizeLocalRate, normalizeFormat } = require("./speech-options");
 const { normalizeLocalSource } = require("./local-tts");
 
 const DEFAULT_SETTINGS = {
@@ -31,6 +31,11 @@ const DEFAULT_SETTINGS = {
         localVoice: "",
         localRate: 1,
         localCommand: "",
+        localServerURL: "",
+        localServerModel: "",
+        localServerVoice: "",
+        localServerFormat: "wav",
+        localServerSpeed: null,
         cloudURL: "https://api.openai.com/v1",
         cloudModel: "",
         cloudModelName: "",
@@ -88,6 +93,8 @@ function createSettings(Store) {
         settings.controlInk = normalizeColor(settings.controlInk, DEFAULT_CONTROL_INK);
         settings.speak.localRate = normalizeLocalRate(settings.speak.localRate);
         settings.speak.localSource = normalizeLocalSource(settings.speak.localSource);
+        settings.speak.localServerFormat = normalizeFormat(settings.speak.localServerFormat);
+        settings.speak.localServerSpeed = normalizeCloudSpeed(settings.speak.localServerSpeed);
         settings.speak.cloudSpeed = normalizeCloudSpeed(settings.speak.cloudSpeed);
         if (!validSilence(settings.conversation.silenceMs)) {
             settings.conversation.silenceMs = DEFAULT_SETTINGS.conversation.silenceMs;

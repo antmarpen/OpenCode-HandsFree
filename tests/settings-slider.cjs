@@ -290,3 +290,35 @@ test("local audio source chooses system voices or a live-edited local TTS progra
         null
     );
 });
+
+test("local OpenAI-compatible server source shows only its parser fields", () => {
+    const { render } = setup({
+        outputEngine: "local",
+        speak: {
+            localSource: "server",
+            localServerURL: "http://127.0.0.1:8000/v1",
+            localServerModel: "local-model",
+        },
+    });
+    let tree = render();
+    find(tree, (item) => item.kind === "box" && item.props.key === "voice-tab-output").props.onPress();
+    tree = render();
+    const source = find(
+        tree,
+        (item) => item.kind === "select" && item.props.key === "voice-speak-local-source-select"
+    );
+    assert.deepEqual(
+        Array.from(source.props.options, (option) => option.value),
+        ["system", "program", "server"]
+    );
+    const hasRow = (id) =>
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === id) !== null;
+    assert.equal(hasRow("voice-speak-local-server-url"), true);
+    assert.equal(hasRow("voice-speak-local-server-model"), true);
+    assert.equal(hasRow("voice-speak-local-server-voice"), true);
+    assert.equal(hasRow("voice-speak-local-server-format"), true);
+    assert.equal(hasRow("voice-speak-local-server-speed"), true);
+    assert.equal(hasRow("voice-speak-command"), false);
+    assert.equal(hasRow("voice-speak-voice"), false);
+    assert.equal(hasRow("voice-speak-rate"), false);
+});

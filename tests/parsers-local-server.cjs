@@ -1,0 +1,212 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+function load(file, dependencies = {}, globals = {}) {
+    const module = { exports: {} };
+    const resolved = path.resolve(__dirname, "..", file);
+    const source = fs.readFileSync(
+        fs.existsSync(resolved) || file.endsWith(".js") ? resolved : `${resolved}.js`,
+        "utf8"
+    );
+    vm.runInNewContext(source, {
+        module,
+        require: (name) => dependencies[name] || load(path.resolve(path.dirname(file), name)),
+        console,
+        setTimeout,
+        clearTimeout,
+        ...globals,
+    });
+    return module.exports;
+}
+
+const { createSpeech } = load(
+    "gui/services/speech.js",
+    {},
+    { task: { wait: () => Promise.resolve() } }
+);
+const { createVoiceStatus } = load("gui/lib/status.js");
+const { outputParserFor, localOutputParsers } = load("gui/lib/parsers.js");
+const { createSettings } = load("gui/lib/settings.js");
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+function deferred() {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+    });
+    return { promise, resolve, reject };
+}
+
+function createWorld(overrides = {}) {
+    const world = {
+        requests: [],
+        plays: [],
+        toasts: [],
+        logs: [],
+        settings: {
+            outputEngine: "local",
+            speak: {
+                localSource: "server",
+                localServerURL: "http://127.0.0.1:8000/v1",
+                localServerModel: "local-model",
+                localServerVoice: "voice-a",
+                localServerFormat: "wav",
+                localServerSpeed: 1.2,
+                ...overrides,
+            },
+        },
+    };
+    const rt = {
+        claim: () => true,
+        settings: { get: () => world.settings },
+        Console: { Log: (line) => world.logs.push(line), Warn() {} },
+        I18n: { T: (key) => key },
+        Toast: { Error: (...args) => world.toasts.push(args) },
+        refresh() {},
+        Http: {
+            FetchAsync: (request) => {
+                const pending = deferred();
+                world.requests.push({ request, ...pending });
+                return pending.promise;
+            },
+        },
+        Audio: {
+            PlayBytesAsync: (bytes, mime, options) => {
+                const pending = deferred();
+                world.plays.push({ bytes, mime, options, ...pending });
+                return pending.promise;
+            },
+            SetVolume() {},
+            Stop() {
+                for (const play of world.plays) play.resolve(false);
+            },
+            StopSpeaking() {},
+        },
+    };
+    const speech = createSpeech(rt, { resolve: async () => ({ key: "key", baseURL: "" }) });
+    return { world, speech };
+}
+
+test("local OpenAI-compatible server speaks through the shared clip player without auth", async () => {
+    const { world, speech } = createWorld();
+    const bytes = new Uint8Array([82, 73, 70, 70]);
+    const job = speech.speak("Hola.", "reply:local-server");
+    await flush();
+    assert.equal(world.requests.length, 1);
+    const request = world.requests[0].request;
+    assert.equal(request.url, "http://127.0.0.1:8000/v1/audio/speech");
+    assert.equal(request.method, "POST");
+    assert.equal("Authorization" in request.headers, false);
+    assert.equal(request.headers["Content-Type"], "application/json");
+    const body = JSON.parse(request.body);
+    assert.equal(body.input, "Hola.");
+    assert.equal(body.model, "local-model");
+    assert.equal(body.voice, "voice-a");
+    assert.equal(body.response_format, "wav");
+    assert.equal(body.speed, 1.2);
+    assert.match(world.logs[0], /local server url=http:\/\/127\.0\.0\.1:8000\/v1/);
+
+    world.requests[0].resolve({
+        ok: true,
+        status: 200,
+        bytes,
+        headers: { "content-type": "audio/wav" },
+    });
+    await flush();
+    assert.equal(world.plays.length, 1);
+    assert.equal(world.plays[0].mime, "audio/wav");
+    world.plays[0].resolve(true);
+    await job;
+    assert.deepEqual(world.toasts, []);
+    assert.equal(speech.speaking(), false);
+});
+
+test("local server parser rejects non-loopback URLs and missing configuration", async () => {
+    {
+        const { world, speech } = createWorld({ localServerURL: "https://api.example/v1" });
+        await speech.speak("Hola.", "reply:remote");
+        assert.equal(world.requests.length, 0);
+        assert.deepEqual(world.toasts, [
+            ["status.speakFailed", "error.localServerURLNotLocal"],
+        ]);
+    }
+    {
+        const { world, speech } = createWorld({ localServerURL: "" });
+        await speech.speak("Hola.", "reply:missing-url");
+        assert.deepEqual(world.toasts, [
+            ["status.speakFailed", "error.localServerURLMissing"],
+        ]);
+    }
+    {
+        const { world, speech } = createWorld({ localServerModel: "" });
+        await speech.speak("Hola.", "reply:missing-model");
+        assert.deepEqual(world.toasts, [
+            ["status.speakFailed", "error.localServerModelMissing"],
+        ]);
+    }
+});
+
+test("parser catalog exposes local output sources and capabilities", () => {
+    const settings = createSettings({
+        Value: () => ({ Get: () => ({}), Set() {}, Version: () => 1 }),
+    }).defaults;
+    assert.equal(
+        localOutputParsers()
+            .map((parser) => parser.localSource)
+            .join(","),
+        "system,program,server"
+    );
+    assert.equal(outputParserFor({ ...settings, outputEngine: "local" }).id, "system");
+    const server = outputParserFor({
+        ...settings,
+        outputEngine: "local",
+        speak: { ...settings.speak, localSource: "server" },
+    });
+    assert.equal(server.id, "local-server");
+    assert.equal(server.capabilities.url, true);
+    assert.equal(server.capabilities.model, true);
+    assert.equal(server.capabilities.voice, true);
+    assert.equal(server.capabilities.format, true);
+    assert.equal(server.capabilities.speed, true);
+    assert.equal(server.capabilities.rate, undefined);
+});
+
+test("local server readiness requires URL and model without a stored key", () => {
+    let stored = {
+        inputEngine: "local",
+        outputEngine: "local",
+        transcribe: { localBinary: "whisper-cli", localModel: "ggml.bin" },
+        speak: {
+            localSource: "server",
+            localServerURL: "http://127.0.0.1:8000/v1",
+            localServerModel: "local-model",
+        },
+    };
+    const settings = createSettings({
+        Value: () => ({
+            Get: () => structuredClone(stored),
+            Set: (next) => {
+                stored = structuredClone(next);
+            },
+            Version: () => 1,
+        }),
+    });
+    const secrets = { configured: () => false };
+    const rt = { settings };
+    const status = createVoiceStatus(rt, secrets);
+    assert.equal(status.outputReady(), true);
+    settings.update((draft) => {
+        draft.speak.localServerModel = "";
+    });
+    assert.equal(status.outputReady(), false);
+    settings.update((draft) => {
+        draft.speak.localSource = "system";
+    });
+    assert.equal(status.outputReady(), true);
+});

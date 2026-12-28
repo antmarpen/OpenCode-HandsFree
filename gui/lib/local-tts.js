@@ -9,7 +9,7 @@ const MAX_STDOUT_BYTES = Math.ceil((MAX_WAV_BYTES * 4) / 3) + 1024;
 const MAX_STDERR_BYTES = 64 * 1024;
 
 function normalizeLocalSource(value) {
-    return value === "program" ? "program" : "system";
+    return value === "program" || value === "server" ? value : "system";
 }
 
 function cleanBase64(text) {
