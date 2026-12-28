@@ -2,6 +2,11 @@
 
 Settings path: **Settings > Voice > Input**.
 
+## Index
+
+- [Local whisper.cpp (`whisper-cli`)](#local-whispercpp-whisper-cli)
+- [OpenAI-compatible cloud transcription](#openai-compatible-cloud-transcription)
+
 ## Local whisper.cpp (`whisper-cli`)
 
 Status: tested on Windows.

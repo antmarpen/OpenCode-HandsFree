@@ -4,6 +4,13 @@ Settings path: **Settings > Voice > Output**.
 
 Choose **Engine** first. Local output also has **Local audio source**.
 
+## Index
+
+- [System voices](#system-voices)
+- [External TTS program](#external-tts-program)
+- [Local OpenAI-compatible server (VieNeu-TTS)](#local-openai-compatible-server-vieneu-tts)
+- [OpenAI-compatible cloud speech](#openai-compatible-cloud-speech)
+
 ## System voices
 
 Status: tested on Windows.
