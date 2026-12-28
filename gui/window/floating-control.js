@@ -271,6 +271,9 @@ function registerFloatingControl(rt, deps) {
                     reducedMotion,
                     overlay ? props.width : "",
                     overlay ? props.height : "",
+                    (rt.settings.get().conversation || {}).captions
+                        ? (speech.caption ? speech.caption() : "") || (dictation.lastHeard ? dictation.lastHeard() : "")
+                        : "",
                 ].join("|");
                 return view.Memo(`floating-voice-control-${placement}`, version, () => {
                     const node = renderControl(rt, {
@@ -287,6 +290,26 @@ function registerFloatingControl(rt, deps) {
                         reducedMotion,
                     });
                     if (!node) return null;
+                    const captionText = (rt.settings.get().conversation || {}).captions
+                        ? (speech.caption ? speech.caption() : "") || (dictation.lastHeard ? dictation.lastHeard() : "")
+                        : "";
+                    const withCaption = captionText
+                        ? ui.row(
+                              { key: "hf-caption-row", gap: 10, align: "center" },
+                              [
+                                  node,
+                                  ui.text(captionText, {
+                                      key: "hf-caption",
+                                      size: 13,
+                                      weight: "regular",
+                                      lineHeight: 18,
+                                      color: "text-base",
+                                      truncate: true,
+                                      maxW: 340,
+                                  }),
+                              ]
+                          )
+                        : node;
                     if (overlay) {
                         const top = draftControlTop(props.width, props.height);
                         return ui.row(
@@ -303,7 +326,7 @@ function registerFloatingControl(rt, deps) {
                                         offset: { x: offset.x, y: 0 },
                                         align: "center",
                                     },
-                                    [node]
+                                    [withCaption]
                                 ),
                             ]
                         );
@@ -322,7 +345,7 @@ function registerFloatingControl(rt, deps) {
                                     offset: { x: offset.x, y: Math.min(4, offset.y) },
                                     align: "center",
                                 },
-                                [node]
+                                [withCaption]
                             ),
                         ]
                     );
