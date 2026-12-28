@@ -1,8 +1,10 @@
 const { chunk, plainText } = require("../lib/text");
 const { errorForLog } = require("../lib/errors");
-const { safeURL } = require("../lib/urls");
-const { normalizeCloudSpeed, normalizeLocalRate } = require("../lib/speech-options");
-const { speakCloud } = require("./speech-cloud");
+const { outputAdapterFor } = require("../lib/adapters");
+const { createSystemAdapter } = require("./adapters/outputs/local/system");
+const { createProgramAdapter } = require("./adapters/outputs/local/program");
+const { createLocalServerAdapter } = require("./adapters/outputs/local/openai-server");
+const { createOpenAISpeechAdapter } = require("./adapters/outputs/cloud/openai");
 
 /** Characters per spoken chunk: short enough to stop quickly, long enough to sound natural. */
 const CHUNK_SIZE = 600;
@@ -10,10 +12,9 @@ const CHUNK_SIZE = 600;
 const DUCKED_VOLUME = 0.3;
 
 /**
- * Speaks text chunks one after another. Local speech uses the host's OS synthesizer; cloud speech
- * fetches bytes and hands them straight to the host player (`PlayBytesAsync`), never writing an
- * intermediate file in the plugin. One block is claimed across windows via the app half so two
- * windows never read the same reply.
+ * Speaks text chunks one after another through the selected output adapter. Shared playback,
+ * prefetch, ducking, cancellation and cross-window reply claiming live here. Each adapter owns
+ * its synthesis protocol and declares optional capabilities in the adapter catalog.
  *
  * Pending: the host Audio service has no output-device listing or sink selection yet. When
  * `Audio.ListOutputDevicesAsync` / a `deviceId` play option lands upstream, add the output
@@ -27,10 +28,17 @@ function createSpeech(rt, credentials) {
     let hushed = "";
     let currentID = "";
     let volume = 1;
-    /** Active cloud clip, so the pause fallback does not touch a stale clip. */
     let activeClip = null;
+    let activeAdapter = null;
     /** Runtime check until the host type declarations include `Audio.SetVolume`. */
     let liveVolume = typeof rt.Audio.SetVolume === "function";
+
+    const adapters = {
+        system: createSystemAdapter(rt),
+        program: createProgramAdapter(rt),
+        "local-server": createLocalServerAdapter(rt),
+        cloud: createOpenAISpeechAdapter(rt, credentials),
+    };
 
     function clampVolume(value) {
         return Math.max(0, Math.min(1, value));
@@ -74,6 +82,37 @@ function createSpeech(rt, credentials) {
         rt.refresh();
     }
 
+    async function playChunks(parts, requestChunk, ticket) {
+        // Start chunk 0 immediately, then prefetch one chunk ahead while the current one plays.
+        let nextChunk = requestChunk(parts[0]);
+        for (let index = 0; index < parts.length; index++) {
+            if (ticket !== generation) return;
+            const spoken = await nextChunk;
+            if (ticket !== generation) return;
+            if (index + 1 < parts.length) {
+                nextChunk = requestChunk(parts[index + 1]);
+            }
+            const clip = { paused: false };
+            activeClip = clip;
+            let completed = false;
+            try {
+                const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
+                    volume: liveVolume ? volume : 1,
+                });
+                if (!liveVolume && volume < 1) pauseClip(clip);
+                completed = await playback;
+            } finally {
+                if (activeClip === clip) activeClip = null;
+            }
+            if (ticket !== generation) return;
+            if (!completed) return;
+            if (index + 1 < parts.length) {
+                // Yield between chunks so stop and barge-in can take effect.
+                await task.wait(0);
+            }
+        }
+    }
+
     async function perform(text, id, ticket) {
         const clean = plainText(text);
         if (!clean) return;
@@ -83,73 +122,15 @@ function createSpeech(rt, credentials) {
         try {
             const settings = rt.settings.get();
             const parts = chunk(clean, CHUNK_SIZE);
-            if (settings.outputEngine === "local") {
-                if (!settings.speak.localEnabled) {
-                    throw new Error(rt.I18n.T("error.localSpeechDisabled"));
-                }
-                const rate = normalizeLocalRate(settings.speak.localRate);
-                const voice = settings.speak.localVoice.trim() || undefined;
-                for (const part of parts) {
-                    if (ticket !== generation) return;
-                    const completed = await rt.Audio.SpeakAsync(part, { voice, rate });
-                    if (ticket !== generation) return;
-                    if (!completed) return;
-                }
-                return;
-            }
-
-            const resolved = await credentials.resolve("speak", settings.speak.provider || undefined);
-            if (!resolved.key) throw new Error(rt.I18n.T("error.providerNoKey"));
-            const url = resolved.baseURL || settings.speak.cloudURL;
-            rt.Console.Log(
-                `voice: speaking provider=${settings.speak.provider || "manual"} url=${safeURL(url)}`
-            );
-            const speed = normalizeCloudSpeed(settings.speak.cloudSpeed);
-            const requestChunk = (part) => {
-                const pending = speakCloud(
-                    rt,
-                    {
-                        text: part,
-                        url,
-                        model: settings.speak.cloudModel,
-                        voice: settings.speak.cloudVoice,
-                        format: settings.speak.format,
-                        speed,
-                    },
-                    resolved.key
-                );
-                // Cancellation may skip awaiting this promise; keep its rejection handled.
-                pending.catch(() => {});
-                return pending;
+            const meta = outputAdapterFor(settings);
+            const adapter = adapters[meta.id] || adapters.system;
+            activeAdapter = adapter;
+            const ctx = {
+                settings,
+                isCurrent: () => ticket === generation,
+                playChunks: (list, requestChunk) => playChunks(list, requestChunk, ticket),
             };
-            // Start chunk 0 immediately, then prefetch one chunk ahead while the current one plays.
-            let nextChunk = requestChunk(parts[0]);
-            for (let index = 0; index < parts.length; index++) {
-                if (ticket !== generation) return;
-                const spoken = await nextChunk;
-                if (ticket !== generation) return;
-                if (index + 1 < parts.length) {
-                    nextChunk = requestChunk(parts[index + 1]);
-                }
-                const clip = { paused: false };
-                activeClip = clip;
-                let completed = false;
-                try {
-                    const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
-                        volume: liveVolume ? volume : 1,
-                    });
-                    if (!liveVolume && volume < 1) pauseClip(clip);
-                    completed = await playback;
-                } finally {
-                    if (activeClip === clip) activeClip = null;
-                }
-                if (ticket !== generation) return;
-                if (!completed) return;
-                if (index + 1 < parts.length) {
-                    // Yield between chunks so stop and barge-in can take effect.
-                    await task.wait(0);
-                }
-            }
+            await adapter.speak(parts, ctx);
         } catch (error) {
             if (ticket !== generation) return;
             const failure = errorForLog(error);
@@ -158,6 +139,7 @@ function createSpeech(rt, credentials) {
             rt.Toast.Error(rt.I18n.T("status.speakFailed"), failure);
         } finally {
             if (ticket === generation) {
+                activeAdapter = null;
                 currentID = "";
                 setSpeaking(false);
             }
@@ -180,6 +162,10 @@ function createSpeech(rt, credentials) {
 
     /** Lowers the reply while the user talks, so it does not cover their voice. */
     function duck() {
+        if (activeAdapter && typeof activeAdapter.duck === "function") {
+            activeAdapter.duck();
+            return;
+        }
         if (setLiveVolume(DUCKED_VOLUME)) return;
         // Fallback for hosts whose clip backend has no live gain control: pause the active clip
         // so the reply still gets out of the user's way on the first sound.
@@ -188,6 +174,10 @@ function createSpeech(rt, credentials) {
 
     /** Puts the reply back to its volume, when the sound was a cough. */
     function restore() {
+        if (activeAdapter && typeof activeAdapter.restore === "function") {
+            activeAdapter.restore();
+            return;
+        }
         if (setLiveVolume(1)) return;
         resumeClip(activeClip);
     }
@@ -201,8 +191,14 @@ function createSpeech(rt, credentials) {
         }
         lastError = "";
         currentID = "";
+        activeAdapter = null;
         volume = 1;
         activeClip = null;
+        for (const adapter of Object.values(adapters)) {
+            try {
+                if (adapter && typeof adapter.cancel === "function") adapter.cancel();
+            } catch {}
+        }
         rt.Audio.Stop();
         rt.Audio.StopSpeaking();
         setSpeaking(false);

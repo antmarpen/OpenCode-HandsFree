@@ -148,7 +148,7 @@ test("slider and editable field stay in sync for local and cloud speed", () => {
     const { settings, render, getValue } = setup({
         inputEngine: "local",
         outputEngine: "local",
-        speak: { localEnabled: true, localRate: 1, cloudSpeed: null },
+        speak: { localRate: 1, cloudSpeed: null },
     });
 
     let tree = render();
@@ -230,4 +230,108 @@ test("cloud speed slider rounds decimal steps and respects bounds", () => {
     assert.equal(settings.get().speak.cloudSpeed, 4);
     slider.props.onChange({ numberValue: 0 });
     assert.equal(settings.get().speak.cloudSpeed, 4);
+});
+
+test("local audio source chooses system voices or a live-edited local TTS program", () => {
+    const { render, getValue } = setup({
+        outputEngine: "local",
+        speak: { localSource: "program", localCommand: "C:\\Tools\\old-tts.exe" },
+    });
+    let tree = render();
+    find(tree, (item) => item.kind === "box" && item.props.key === "voice-tab-output").props.onPress();
+    tree = render();
+
+    const commandRow = find(
+        tree,
+        (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-command"
+    );
+    const field = find(commandRow, (item) => item.kind === "field");
+    assert.equal(field.props.placeholder, "C:\\Tools\\local-tts.exe");
+    assert.equal(find(commandRow, (item) => item.kind === "button"), null);
+    field.props.editor.SetText("C:\\Tools\\local-tts.exe");
+    assert.equal(getValue().speak.localCommand, "C:\\Tools\\local-tts.exe");
+    const argsField = find(
+        find(
+            tree,
+            (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-args"
+        ),
+        (item) => item.kind === "field"
+    );
+    assert.equal(argsField.props.placeholder, "--model C:\\Tools\\model.onnx");
+    argsField.props.editor.SetText('--model "C:\\Tools\\model with space.onnx"');
+    assert.equal(
+        getValue().speak.localArgs,
+        '--model "C:\\Tools\\model with space.onnx"'
+    );
+    assert.equal(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-voice"),
+        null
+    );
+
+    const source = find(
+        tree,
+        (item) => item.kind === "select" && item.props.key === "voice-speak-local-source-select"
+    );
+    assert.equal(source.props.value, "program");
+    source.props.onChange({ value: "system" });
+    assert.equal(getValue().speak.localSource, "system");
+    tree = render();
+    assert.equal(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-command"),
+        null
+    );
+    assert.notEqual(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-voice"),
+        null
+    );
+    assert.notEqual(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-rate"),
+        null
+    );
+
+    find(
+        tree,
+        (item) => item.kind === "select" && item.props.key === "voice-speak-local-source-select"
+    ).props.onChange({ value: "program" });
+    tree = render();
+    assert.equal(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-voice"),
+        null
+    );
+    assert.notEqual(
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === "voice-speak-command"),
+        null
+    );
+});
+
+test("local OpenAI-compatible server source shows only its adapter fields", () => {
+    const { render } = setup({
+        outputEngine: "local",
+        speak: {
+            localSource: "server",
+            localServerURL: "http://127.0.0.1:8000/v1",
+            localServerModel: "local-model",
+        },
+    });
+    let tree = render();
+    find(tree, (item) => item.kind === "box" && item.props.key === "voice-tab-output").props.onPress();
+    tree = render();
+    const source = find(
+        tree,
+        (item) => item.kind === "select" && item.props.key === "voice-speak-local-source-select"
+    );
+    assert.deepEqual(
+        Array.from(source.props.options, (option) => option.value),
+        ["system", "program", "server"]
+    );
+    const hasRow = (id) =>
+        find(tree, (item) => item.kind === "settingsRow" && item.props.id === id) !== null;
+    assert.equal(hasRow("voice-speak-local-server-url"), true);
+    assert.equal(hasRow("voice-speak-local-server-model"), true);
+    assert.equal(hasRow("voice-speak-local-server-voice"), true);
+    assert.equal(hasRow("voice-speak-local-server-format"), true);
+    assert.equal(hasRow("voice-speak-local-server-speed"), true);
+    assert.equal(hasRow("voice-speak-command"), false);
+    assert.equal(hasRow("voice-speak-voice"), false);
+    assert.equal(hasRow("voice-speak-rate"), false);
 });

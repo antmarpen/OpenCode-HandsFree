@@ -12,4 +12,9 @@ function safeURL(value) {
     return match ? `${match[1]}${match[2]}` : "(unparseable URL)";
 }
 
-module.exports = { endpoint, safeURL };
+function isLoopbackURL(value) {
+    const text = String(value || "").trim();
+    return /^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?(?:\/|$)/i.test(text);
+}
+
+module.exports = { endpoint, safeURL, isLoopbackURL };

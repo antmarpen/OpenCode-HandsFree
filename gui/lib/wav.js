@@ -138,4 +138,33 @@ function slice(bytes, startSeconds, endSeconds) {
     return out;
 }
 
-module.exports = { inspect, scanPeak, slice };
+/** Fixes streaming WAV headers with unknown sizes and verifies the audio chunk. */
+function normalizeWav(bytes) {
+    if (!bytes || bytes.byteLength < 44) return null;
+    const out = new Uint8Array(bytes.byteLength);
+    out.set(bytes);
+    const view = new DataView(out.buffer);
+    if (ascii(view, 0, 4) !== "RIFF" || ascii(view, 8, 4) !== "WAVE") return null;
+    view.setUint32(4, out.byteLength - 8, true);
+    let offset = 12;
+    let found = false;
+    while (offset + 8 <= out.byteLength) {
+        const id = ascii(view, offset, 4);
+        const size = view.getUint32(offset + 4, true);
+        const body = offset + 8;
+        if (id === "data") {
+            const actual = out.byteLength - body;
+            if (actual <= 0) return null;
+            if (size > actual) view.setUint32(offset + 4, actual, true);
+            found = true;
+            break;
+        }
+        if (size > out.byteLength - body) return null;
+        offset = body + size + (size % 2);
+    }
+    if (!found) return null;
+    const info = inspect(out, false);
+    return info.valid && info.dataLength > 0 ? out : null;
+}
+
+module.exports = { inspect, scanPeak, slice, normalizeWav };

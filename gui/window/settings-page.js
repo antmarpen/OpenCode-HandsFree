@@ -32,6 +32,14 @@ function registerSettingsPage(rt, deps) {
         cloudSpeed: rt.ctx.CreateEditor(
             initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
         ),
+        localCommand: rt.ctx.CreateEditor(initial.speak.localCommand),
+        localServerURL: rt.ctx.CreateEditor(initial.speak.localServerURL),
+        localServerModel: rt.ctx.CreateEditor(initial.speak.localServerModel),
+        localServerVoice: rt.ctx.CreateEditor(initial.speak.localServerVoice),
+        localServerSpeed: rt.ctx.CreateEditor(
+            initial.speak.localServerSpeed === null ? "" : String(initial.speak.localServerSpeed)
+        ),
+        localArgs: rt.ctx.CreateEditor(initial.speak.localArgs),
     };
 
     const state = {
@@ -81,6 +89,21 @@ function registerSettingsPage(rt, deps) {
     bindText(editors.speakVoiceCloud, (draft, text) => {
         draft.speak.cloudVoice = text;
     });
+    bindText(editors.localCommand, (draft, text) => {
+        draft.speak.localCommand = text;
+    });
+    bindText(editors.localArgs, (draft, text) => {
+        draft.speak.localArgs = text;
+    });
+    bindText(editors.localServerURL, (draft, text) => {
+        draft.speak.localServerURL = text;
+    });
+    bindText(editors.localServerModel, (draft, text) => {
+        draft.speak.localServerModel = text;
+    });
+    bindText(editors.localServerVoice, (draft, text) => {
+        draft.speak.localServerVoice = text;
+    });
     const localRate = editors.localRate;
     const parseRate = (text) =>
         snapRate(Number.parseFloat(String(text || "").replace(",", ".")));
@@ -112,40 +135,43 @@ function registerSettingsPage(rt, deps) {
         if (!focused) commitLocalRate();
     });
     localRate.Submitted.Connect(commitLocalRate);
-    const cloudSpeed = editors.cloudSpeed;
-    const resetCloudSpeed = () => {
-        const saved = rt.settings.get().speak.cloudSpeed;
-        const text = saved === null ? "" : String(saved);
-        if (cloudSpeed.Text() !== text) cloudSpeed.SetText(text);
-    };
-    cloudSpeed.Changed.Connect((text) => {
-        const raw = String(text || "").trim();
-        if (raw === "") {
-            if (rt.settings.get().speak.cloudSpeed !== null) {
+    function bindOptionalSpeed(editor, field) {
+        const reset = () => {
+            const saved = rt.settings.get().speak[field];
+            const text = saved === null ? "" : String(saved);
+            if (editor.Text() !== text) editor.SetText(text);
+        };
+        editor.Changed.Connect((text) => {
+            const raw = String(text || "").trim();
+            if (raw === "") {
+                if (rt.settings.get().speak[field] !== null) {
+                    updateSettings((draft) => {
+                        draft.speak[field] = null;
+                    });
+                }
+                return;
+            }
+            const parsed = Number.parseFloat(raw.replace(",", "."));
+            if (!Number.isFinite(parsed)) return;
+            const speed = normalizeCloudSpeed(parsed);
+            if (speed !== rt.settings.get().speak[field]) {
                 updateSettings((draft) => {
-                    draft.speak.cloudSpeed = null;
+                    draft.speak[field] = speed;
                 });
             }
-            return;
-        }
-        const parsed = Number.parseFloat(raw.replace(",", "."));
-        if (!Number.isFinite(parsed)) return;
-        const speed = normalizeCloudSpeed(parsed);
-        if (speed !== rt.settings.get().speak.cloudSpeed) {
-            updateSettings((draft) => {
-                draft.speak.cloudSpeed = speed;
-            });
-        }
-    });
-    const commitCloudSpeed = () => {
-        resetCloudSpeed();
-        rt.refresh();
-    };
-    resetCloudSpeed();
-    cloudSpeed.FocusChanged.Connect((focused) => {
-        if (!focused) commitCloudSpeed();
-    });
-    cloudSpeed.Submitted.Connect(commitCloudSpeed);
+        });
+        const commit = () => {
+            reset();
+            rt.refresh();
+        };
+        reset();
+        editor.FocusChanged.Connect((focused) => {
+            if (!focused) commit();
+        });
+        editor.Submitted.Connect(commit);
+    }
+    bindOptionalSpeed(editors.cloudSpeed, "cloudSpeed");
+    bindOptionalSpeed(editors.localServerSpeed, "localServerSpeed");
     // A hot reload may retain a partially edited value. Only commit complete
     // silence intervals, so typing "1200" never shortens a live conversation to 400 ms.
     const silence = editors.silence;
