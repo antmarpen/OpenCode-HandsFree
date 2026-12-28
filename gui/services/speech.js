@@ -3,6 +3,8 @@ const { errorForLog } = require("../lib/errors");
 const { safeURL } = require("../lib/urls");
 const { normalizeCloudSpeed, normalizeLocalRate } = require("../lib/speech-options");
 const { speakCloud } = require("./speech-cloud");
+const { createLocalSpeech } = require("./speech-local");
+const { normalizeLocalSource } = require("../lib/local-tts");
 
 /** Characters per spoken chunk: short enough to stop quickly, long enough to sound natural. */
 const CHUNK_SIZE = 600;
@@ -31,6 +33,7 @@ function createSpeech(rt, credentials) {
     let activeClip = null;
     /** Runtime check until the host type declarations include `Audio.SetVolume`. */
     let liveVolume = typeof rt.Audio.SetVolume === "function";
+    const localSpeech = createLocalSpeech(rt);
 
     function clampVolume(value) {
         return Math.max(0, Math.min(1, value));
@@ -74,6 +77,37 @@ function createSpeech(rt, credentials) {
         rt.refresh();
     }
 
+    async function playChunks(parts, requestChunk, ticket) {
+        // Start chunk 0 immediately, then prefetch one chunk ahead while the current one plays.
+        let nextChunk = requestChunk(parts[0]);
+        for (let index = 0; index < parts.length; index++) {
+            if (ticket !== generation) return;
+            const spoken = await nextChunk;
+            if (ticket !== generation) return;
+            if (index + 1 < parts.length) {
+                nextChunk = requestChunk(parts[index + 1]);
+            }
+            const clip = { paused: false };
+            activeClip = clip;
+            let completed = false;
+            try {
+                const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
+                    volume: liveVolume ? volume : 1,
+                });
+                if (!liveVolume && volume < 1) pauseClip(clip);
+                completed = await playback;
+            } finally {
+                if (activeClip === clip) activeClip = null;
+            }
+            if (ticket !== generation) return;
+            if (!completed) return;
+            if (index + 1 < parts.length) {
+                // Yield between chunks so stop and barge-in can take effect.
+                await task.wait(0);
+            }
+        }
+    }
+
     async function perform(text, id, ticket) {
         const clean = plainText(text);
         if (!clean) return;
@@ -84,8 +118,17 @@ function createSpeech(rt, credentials) {
             const settings = rt.settings.get();
             const parts = chunk(clean, CHUNK_SIZE);
             if (settings.outputEngine === "local") {
-                if (!settings.speak.localEnabled) {
-                    throw new Error(rt.I18n.T("error.localSpeechDisabled"));
+                if (normalizeLocalSource(settings.speak.localSource) === "program") {
+                    const command = String(settings.speak.localCommand || "").trim();
+                    if (!command) throw new Error(rt.I18n.T("error.localCommandMissing"));
+                    const requestChunk = (part) => {
+                        const pending = localSpeech.synthesize(part, command);
+                        // Cancellation may skip awaiting this promise; keep its rejection handled.
+                        pending.catch(() => {});
+                        return pending;
+                    };
+                    await playChunks(parts, requestChunk, ticket);
+                    return;
                 }
                 const rate = normalizeLocalRate(settings.speak.localRate);
                 const voice = settings.speak.localVoice.trim() || undefined;
@@ -122,34 +165,7 @@ function createSpeech(rt, credentials) {
                 pending.catch(() => {});
                 return pending;
             };
-            // Start chunk 0 immediately, then prefetch one chunk ahead while the current one plays.
-            let nextChunk = requestChunk(parts[0]);
-            for (let index = 0; index < parts.length; index++) {
-                if (ticket !== generation) return;
-                const spoken = await nextChunk;
-                if (ticket !== generation) return;
-                if (index + 1 < parts.length) {
-                    nextChunk = requestChunk(parts[index + 1]);
-                }
-                const clip = { paused: false };
-                activeClip = clip;
-                let completed = false;
-                try {
-                    const playback = rt.Audio.PlayBytesAsync(spoken.bytes, spoken.mime, {
-                        volume: liveVolume ? volume : 1,
-                    });
-                    if (!liveVolume && volume < 1) pauseClip(clip);
-                    completed = await playback;
-                } finally {
-                    if (activeClip === clip) activeClip = null;
-                }
-                if (ticket !== generation) return;
-                if (!completed) return;
-                if (index + 1 < parts.length) {
-                    // Yield between chunks so stop and barge-in can take effect.
-                    await task.wait(0);
-                }
-            }
+            await playChunks(parts, requestChunk, ticket);
         } catch (error) {
             if (ticket !== generation) return;
             const failure = errorForLog(error);
@@ -203,6 +219,7 @@ function createSpeech(rt, credentials) {
         currentID = "";
         volume = 1;
         activeClip = null;
+        localSpeech.cancel();
         rt.Audio.Stop();
         rt.Audio.StopSpeaking();
         setSpeaking(false);

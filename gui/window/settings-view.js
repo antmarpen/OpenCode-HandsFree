@@ -12,6 +12,7 @@ const {
     snapRate,
 } = require("../lib/speech-options");
 const { COLOR_PRESETS, INK_PRESETS, normalizeColor } = require("../lib/control-color");
+const { normalizeLocalSource } = require("../lib/local-tts");
 
 /** @type {UiTextProps} */
 const HINT = {
@@ -371,19 +372,41 @@ function createSettingsView(rt, deps) {
         ];
 
         if (s.outputEngine === "local") {
+            const localSource = normalizeLocalSource(s.speak.localSource);
             outputRows.push(
-                controls.switchRow(rt, {
-                    id: "voice-speak-local",
-                    title: rt.I18n.T("settings.localEnabled"),
-                    description: rt.I18n.T("settings.localEnabled.description"),
-                    checked: s.speak.localEnabled,
+                controls.selectRow(rt, {
+                    id: "voice-speak-local-source",
+                    title: rt.I18n.T("settings.localSource"),
+                    description: rt.I18n.T("settings.localSource.description"),
+                    value: localSource,
+                    options: [
+                        {
+                            value: "system",
+                            label: rt.I18n.T("settings.localSource.system"),
+                        },
+                        {
+                            value: "program",
+                            label: rt.I18n.T("settings.localSource.program"),
+                        },
+                    ],
                     onChange: (value) =>
                         updateSettings((draft) => {
-                            draft.speak.localEnabled = value;
+                            draft.speak.localSource = normalizeLocalSource(value);
                         }),
                 })
             );
-            if (s.speak.localEnabled) {
+            if (localSource === "program") {
+                outputRows.push(
+                    controls.textRow(rt, {
+                        id: "voice-speak-command",
+                        title: rt.I18n.T("settings.localCommand"),
+                        description: rt.I18n.T("settings.localCommand.description"),
+                        placeholder: "C:\\Tools\\local-tts.exe",
+                        editor: editors.localCommand,
+                        width: 320,
+                    })
+                );
+            } else {
                 outputRows.push(
                     controls.pickerRow(rt, {
                         id: "voice-speak-voice",

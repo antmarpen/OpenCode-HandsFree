@@ -1,3 +1,5 @@
+const { normalizeLocalSource } = require("./local-tts");
+
 function createVoiceStatus(rt, secrets) {
     const inputReady = () => {
         const current = rt.settings.get();
@@ -14,7 +16,10 @@ function createVoiceStatus(rt, secrets) {
     const outputReady = () => {
         const current = rt.settings.get();
         if (current.outputEngine === "local") {
-            return current.speak.localEnabled;
+            if (normalizeLocalSource(current.speak.localSource) === "program") {
+                return Boolean(String(current.speak.localCommand || "").trim());
+            }
+            return true;
         }
         const speak = current.speak;
         return Boolean(

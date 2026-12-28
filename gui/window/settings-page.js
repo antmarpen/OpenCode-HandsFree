@@ -32,6 +32,7 @@ function registerSettingsPage(rt, deps) {
         cloudSpeed: rt.ctx.CreateEditor(
             initial.speak.cloudSpeed === null ? "" : String(initial.speak.cloudSpeed)
         ),
+        localCommand: rt.ctx.CreateEditor(initial.speak.localCommand),
     };
 
     const state = {
@@ -80,6 +81,9 @@ function registerSettingsPage(rt, deps) {
     });
     bindText(editors.speakVoiceCloud, (draft, text) => {
         draft.speak.cloudVoice = text;
+    });
+    bindText(editors.localCommand, (draft, text) => {
+        draft.speak.localCommand = text;
     });
     const localRate = editors.localRate;
     const parseRate = (text) =>

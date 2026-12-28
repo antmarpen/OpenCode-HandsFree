@@ -171,7 +171,8 @@ Manual API keys are stored in the operating system keychain through the host `Se
 - Engine: `Local` or `Cloud`.
 - Output device: not available on OpenCode Desktop 2.6.4+ yet because the host `Audio` service has no output-device API; playback uses the system default output.
 - Cloud: model, voice, speed and response format, with the same provider/manual rules as input. `mp3` is the default because it is much smaller than WAV; switch to `wav` if a provider does not accept MP3. The speed slider and numeric field accept 0.25–4; an empty field uses the provider default. Long replies prefetch the next chunk while the current one plays.
-- Local: the system voice must be enabled explicitly before replies can be read; voices are listed from the OS and the rate is a multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
+- Local: choose the local audio source. `System voices` uses the OS voices, listed from the OS, with a rate multiplier (1 is normal, 0.5 slower, 2 faster) adjusted with a slider and numeric field.
+- Local `External program`: optional executable or wrapper for any local TTS engine. It receives each reply chunk as UTF-8 on stdin and must print base64 WAV on stdout. It runs with your user permissions and receives reply text, so only configure a program you trust. Output is bounded, decoded strictly and checked as RIFF/WAVE before playback; Stop and barge-in kill in-flight and prefetched programs.
 - **Test** plays a short sample with the current output settings.
 
 * * *
@@ -208,7 +209,7 @@ The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edi
 
 - OpenCode Desktop 2.6.4+ stores API keys in the OS keychain through the `Secrets` service (fail-closed) and requires the user to approve the declared capabilities before running the plugin.
 - Provider credentials are resolved on demand through the local server half's RPC, so the plugin never copies them into its own storage.
-- Cloud TTS bytes go straight from the HTTP response to `Audio.PlayBytesAsync`; the plugin never writes an intermediate playback file. Local OS speech uses `Audio.SpeakAsync` directly. The host player may stage bytes in its own internal temp media store on some platforms.
+- Cloud TTS bytes go straight from the HTTP response to `Audio.PlayBytesAsync`; the plugin never writes an intermediate playback file. The local TTS program's WAV bytes are decoded in memory and sent to the same player. Local OS speech uses `Audio.SpeakAsync` directly. The host player may stage bytes in its own internal temp media store on some platforms.
 - Local whisper.cpp runs through the host `Process` service; the OS shell writes the input WAV (and the transcript while the command runs) only to the plugin temp directory and removes it after each request. Local whisper is the only plugin-level temporary persistence; cloud transcription uploads bytes directly.
 
 ## Behavior notes
@@ -220,7 +221,7 @@ The Psychoscript plugin in `gui/` needs no build step: run `npm run dev` and edi
 - Text cleanup and chunking live in `gui/lib/text.js`: Markdown/URLs are cleaned, inline code is kept, code blocks are skipped, and sentences are chunked at about 600 characters.
 - Dictation does not stop on a pause: press the shortcut or the microphone again to stop and transcribe. A silent capture is reported differently from "no voice detected".
 - In 2.6+, cloud output is played through the host player. If the provider answers with JSON or text instead of audio, the plugin reports a playable-audio error.
-- Conversation ducking applies to cloud speech only and uses the host `Audio.SetVolume` method with a pause/resume fallback when live volume is unavailable; sustained voice still stops playback. The host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control, so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
+- Conversation ducking applies to cloud speech and the local TTS program clip through `Audio.PlayBytesAsync`, and uses the host `Audio.SetVolume` method with a pause/resume fallback when live volume is unavailable; sustained voice still stops playback. Local OS voices (`SpeakAsync`) only support barge-in. The host capture API does not apply browser-style echo cancellation, noise suppression or automatic gain control, so a cough or speaker bleed can be detected more readily; headphones are recommended in conversation mode.
 - Disable the whole plugin in **Settings > Extensions > Plugins**, or remove its entry from the config.
 - Logs: OpenCode Desktop plugin console and `~/.local/share/opencode/log/opencode.log`.
 
@@ -231,7 +232,8 @@ The cloud path assumes the OpenAI `/audio/transcriptions` and `/audio/speech` co
 ## Limitations
 
 - The 2.6+ GUI plugin API is experimental and may change between releases.
-- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+) when available, otherwise it pauses and resumes the active clip; local OS voices (`SpeakAsync`) only support barge-in.
+- OpenCode 2.6+ does not let plugins choose an output device yet, so playback uses the system default output; output-device selection is pending an upstream `Audio` API. Mid-playback ducking for cloud speech and the local TTS program uses the host `Audio.SetVolume` method (contract 1.22, Desktop 2.6.4+) when available, otherwise it pauses and resumes the active clip; local OS voices (`SpeakAsync`) only support barge-in.
+- The local TTS program receives reply text only; the local rate multiplier is not forwarded. It is started directly without a shell, and the plugin adds no environment variables; the host process contract lets the child inherit the desktop app environment.
 - The host `Audio.PlayBytesAsync` implementation stages bytes in its own temporary media file on macOS/Windows because Rune's player needs a file path; the plugin does not manage that file and has no API to stream the bytes without it.
 - Local whisper.cpp still needs a temporary input WAV because the CLI takes a file path and the host `Process` stdin is text-only; eliminating that file would require a host temp-file or binary-stdin API.
 - The host capture API returns one buffer per stop and caps a capture (120 s manual, 300 s conversation); the conversation loop restarts captures between turns.
