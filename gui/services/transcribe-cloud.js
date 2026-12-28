@@ -11,6 +11,9 @@ async function transcribeCloud(rt, audio, input, apiKey) {
     if (input.language && input.language !== "auto") {
         fields.push(["language", input.language]);
     }
+    if (input.prompt) {
+        fields.push(["prompt", input.prompt]);
+    }
     const body = buildMultipart(boundary, fields, {
         field: "file",
         filename: "audio.wav",
