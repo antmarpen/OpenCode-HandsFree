@@ -637,6 +637,26 @@ function createSettingsView(rt, deps) {
                 placeholder: "hey opencode",
                 editor: editors.wakePhrase,
             }),
+            controls.switchRow(rt, {
+                id: "voice-conversation-commands",
+                title: rt.I18n.T("settings.conversation.voiceCommands"),
+                description: rt.I18n.T("settings.conversation.voiceCommands.description"),
+                checked: s.conversation.voiceCommands !== false,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.voiceCommands = value;
+                    }),
+            }),
+            controls.switchRow(rt, {
+                id: "voice-conversation-captions",
+                title: rt.I18n.T("settings.conversation.captions"),
+                description: rt.I18n.T("settings.conversation.captions.description"),
+                checked: s.conversation.captions !== false,
+                onChange: (value) =>
+                    updateSettings((draft) => {
+                        draft.conversation.captions = value;
+                    }),
+            }),
             ui.row({ key: "voice-conversation-hint", w: "full", px: 16, py: 12 }, [
                 ui.text(rt.I18n.T("settings.conversation.hint"), HINT),
             ]),
