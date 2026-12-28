@@ -1,0 +1,75 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+function load(file, deps = {}) {
+    const module = { exports: {} };
+    const resolved = path.resolve(__dirname, "..", file);
+    vm.runInNewContext(fs.readFileSync(resolved, "utf8"), {
+        module, console, setTimeout, clearTimeout, Promise, Uint8Array,
+        require: (name) => deps[name] || load(path.join(path.dirname(file), name.endsWith(".js") ? name : `${name}.js`)),
+    });
+    return module.exports;
+}
+const { matchWakePhrase } = load("gui/lib/wake-word.js");
+const { WHISPER_MODELS, modelById, modelURL } = load("gui/lib/model-catalog.js");
+const { transcribeLocalServer } = load("gui/services/transcribe-local.js");
+const { downloadModel, windowsDownloadScript, posixDownloadScript } = load("gui/services/model-download.js");
+
+test("wake phrase matches ignoring case, punctuation and diacritics", () => {
+    assert.equal(matchWakePhrase("Hey, OpenCode! Fix the tests", "hey opencode").command, "fix the tests");
+    assert.equal(matchWakePhrase("hey opencode", "hey opencode").command, "");
+    assert.equal(matchWakePhrase("fix the tests", "hey opencode"), null);
+    assert.equal(matchWakePhrase("Này OpenCode sửa lỗi", "nay opencode").command, "sua loi");
+});
+
+test("model catalog has pinned sizes and full sha256 digests", () => {
+    for (const m of WHISPER_MODELS) {
+        assert.match(m.sha256, /^[0-9a-f]{64}$/);
+        assert.ok(m.bytes > 1000000);
+        assert.ok(modelURL(m).endsWith(m.file));
+    }
+    assert.equal(modelById("nope").id, "base");
+});
+
+test("warm server transcription posts multipart to /inference", async () => {
+    let seen;
+    const rt = {
+        System: { RandomId: () => "abc-def" },
+        I18n: { T: (k) => k },
+        Http: { FetchAsync: async (req) => { seen = req; return { ok: true, json: { text: " xin chào " } }; } },
+    };
+    const text = await transcribeLocalServer(rt, new Uint8Array([1, 2, 3]), { url: "http://127.0.0.1:8080", language: "vi" });
+    assert.equal(text, "xin chào");
+    assert.equal(seen.url, "http://127.0.0.1:8080/inference");
+    assert.equal(seen.method, "POST");
+});
+
+test("download verifies size and sha256 before moving into place", async () => {
+    assert.match(windowsDownloadScript(), /Get-FileHash/);
+    assert.match(posixDownloadScript(), /sha256/);
+    let spec;
+    const rt = {
+        App: { Platform: "linux" },
+        I18n: { T: (k) => k },
+        Process: { RunAsync: async (s) => { spec = s; return { ok: true }; } },
+    };
+    const model = await downloadModel(rt, "base", "/tmp/models/ggml-base.bin");
+    assert.equal(model.id, "base");
+    assert.equal(spec.env.HF_SHA256, model.sha256);
+    assert.equal(spec.env.HF_BYTES, String(model.bytes));
+    await assert.rejects(() => downloadModel(rt, "base", "  "), /needPath/);
+});
+
+const { speechParts, FAST_RATE_MULTIPLIER } = load("gui/services/speech.js");
+test("fast mode starts with a very short first chunk", () => {
+    const text = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ");
+    const normal = speechParts(text, false);
+    const fast = speechParts(text, true);
+    assert.ok(fast[0].length <= 60, `fast first chunk ${fast[0].length}`);
+    assert.ok(fast[0].length < normal[0].length);
+    assert.equal(FAST_RATE_MULTIPLIER, 1.35);
+    assert.equal(fast.join(" ").replace(/\s+/g, " "), text);
+});
